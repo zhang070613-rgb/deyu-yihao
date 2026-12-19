@@ -210,6 +210,19 @@
       }
       p.due = p.fsrs.due;
       if (!p.firstDay && p.last) p.firstDay = NS.dateKey(new Date(p.last));
+      // 时区修正：按真实时间戳（p.last）用当前本地时区重算「学习日」，修正改时区前被存成旧时区日期的记录
+      if (typeof p.last === "number" && p.last > 0) {
+        var correctLastDay = NS.dayKey(new Date(p.last));
+        if (p.lastDay !== correctLastDay) {
+          var oldLastDay = p.lastDay;
+          p.lastDay = correctLastDay;
+          if (oldLastDay && out.dayDone[oldLastDay] && out.dayDone[oldLastDay][id]) {
+            if (!out.dayDone[correctLastDay]) out.dayDone[correctLastDay] = {};
+            out.dayDone[correctLastDay][id] = true;
+            delete out.dayDone[oldLastDay][id];
+          }
+        }
+      }
     });
     // 今日完成账本：直接按「今天真正完成过的单词 id」记录，避免日期/多标签页导致进度对不上
     var tk = NS.todayKey();
