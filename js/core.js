@@ -373,8 +373,11 @@
 
   /* ---------- 规范化与判分 ---------- */
   function foldDe(s) {
-    return String(s == null ? "" : s).toLowerCase().trim()
+    var x = String(s == null ? "" : s);
+    try { x = x.normalize("NFC"); } catch (e) {}
+    return x.toLowerCase().trim()
       .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+      .replace(/[\u0308\u00a8]/g, "")   // 单独的「两点」符号（如复数标记 -̈ 上的点）
       .replace(/[’'`´]/g, "")
       .replace(/[.,!?;:"„“”()\[\]…\-–—]/g, " ")
       .replace(/\s+/g, " ").trim();
@@ -407,6 +410,13 @@
     if (!u) return { ok: false, empty: true };
     var candidates = [{ text: word.answer, kind: "full" }];
     (word.alts || []).forEach(function (a) { candidates.push({ text: a, kind: "alt" }); });
+    // 名词也接受带复数标注的词典写法：der Mann, -̈er（以及旧写法 der Mann, ¨-er）
+    if (word.kind === "noun" && word.pluralRaw) {
+      var pr = String(word.pluralRaw);
+      candidates.push({ text: word.answer + ", " + pr, kind: "plural" });
+      var altPr = pr.replace(/-\u0308/g, "¨-");
+      if (altPr !== pr) candidates.push({ text: word.answer + ", " + altPr, kind: "plural" });
+    }
     var i;
     for (i = 0; i < candidates.length; i++) {
       if (foldDe(candidates[i].text) === u) {
@@ -414,6 +424,8 @@
         if (candidates[i].kind === "alt") {
           if (word.kind === "noun") note = "拼写对了！完整形式要带冠词：" + word.answer;
           else note = "答对了！标准写法：" + word.answer;
+        } else if (candidates[i].kind === "plural") {
+          note = "复数标注也写对了：" + word.pluralRaw + (word.pluralFull ? " → " + word.pluralFull : "");
         }
         return { ok: true, matched: candidates[i], note: note };
       }

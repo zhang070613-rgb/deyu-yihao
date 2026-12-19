@@ -162,12 +162,38 @@
     }).join("") + "</div>";
   }
   function umlautBar(action) {
-    var hot = { "ä": "Alt+A", "ö": "Alt+O", "ü": "Alt+U", "ß": "Alt+S" };
+    var items = [
+      { v: "ä", label: "ä", key: "Alt+A" },
+      { v: "ö", label: "ö", key: "Alt+O" },
+      { v: "ü", label: "ü", key: "Alt+U" },
+      { v: "ß", label: "ß", key: "Alt+S" },
+      { v: "-\u0308", label: "-\u0308", key: "Alt+2", cls: " umlaut-plural" }
+    ];
     return '<div class="umlaut-bar" aria-label="变音符号快捷输入">' +
-      ["ä", "ö", "ü", "ß"].map(function (c) {
-        return '<button type="button" class="umlaut-btn" data-action="' + action + '" data-val="' + c + '" title="快捷键 ' + hot[c] + '（加 Shift 大写）">' + c + "</button>";
+      items.map(function (it) {
+        return '<button type="button" class="umlaut-btn' + (it.cls || "") + '" data-action="' + action + '" data-val="' + it.v + '" title="快捷键 ' + it.key + '">' + it.label + "</button>";
       }).join("") +
-      '<span class="umlaut-tip">快捷键 Alt+A / O / U / S（+Shift 大写）· 也可写 ae / oe / ue / ss</span></div>';
+      '<span class="umlaut-tip">Alt+A/O/U/S 变音 · Alt+2 复数两点（-̈）· 也可写 ae / oe / ue / ss</span></div>';
+  }
+  function insertPluralDots(tid, onSet) {
+    var inp = document.getElementById(tid);
+    if (!inp || inp.disabled) return;
+    var s = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+    var e = inp.selectionEnd == null ? s : inp.selectionEnd;
+    var val = inp.value, before = val.slice(0, s), after = val.slice(e), insert = "";
+    var m = before.match(/([aouAOU])$/);
+    if (m) {
+      var map = { a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" };
+      before = before.slice(0, -1) + map[m[1]];
+    } else if (before.slice(-1) === "-") {
+      insert = "\u0308";
+    } else {
+      insert = "-\u0308";
+    }
+    inp.value = before + insert + after;
+    var pos = before.length + insert.length;
+    try { inp.focus(); inp.setSelectionRange(pos, pos); } catch (err) {}
+    if (onSet) onSet(inp.value);
   }
   function feedbackIcon(ok) { return ok ? icon("check", 18) : icon("x", 18); }
 
@@ -1556,6 +1582,14 @@
     if (e.altKey && !e.ctrlKey && !e.metaKey && e.target && e.target.id) {
       var tid = e.target.id;
       if (tid === "practice-input" || tid === "gq-input" || tid === "exam-input") {
+        // Alt+2：给横杠上方加两点 → -̈（复数标记）；若光标前是 a/o/u 则直接变 ä/ö/ü
+        if (e.code === "Digit2" || e.code === "Numpad2" || e.key === "2") {
+          e.preventDefault();
+          if (tid === "practice-input") insertPluralDots(tid, function (v) { if (App.practice) App.practice.input = v; });
+          else if (tid === "gq-input") insertPluralDots(tid, function (v) { if (App.gQuiz) App.gQuiz.input = v; });
+          else insertPluralDots(tid, function (v) { if (App.exam) App.exam.answers[App.exam.idx] = v; });
+          return;
+        }
         var codeMap = { KeyA: "a", KeyO: "o", KeyU: "u", KeyS: "s" };
         var keyMap = { a: "a", o: "o", u: "u", s: "s" };
         var k = (e.code && codeMap[e.code]) || keyMap[(e.key || "").toLowerCase()];

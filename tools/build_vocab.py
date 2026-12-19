@@ -202,6 +202,7 @@ def parse_entry(idx, unit, unit_name, line):
     article = None
     noun = None
     plural_raw = None
+    plural_disp = None
     plural = None
     optional_article = False
     display = clean
@@ -246,12 +247,14 @@ def parse_entry(idx, unit, unit_name, line):
         if plural_only:
             plural = noun
             plural_raw = plural_raw or "(nur Pl.)"
+        # 显示时把 ¨- 写成「两点在横杠上方」：-̈ （连字符 + combining diaeresis U+0308）
+        plural_disp = plural_raw.replace("¨-", "-\u0308") if plural_raw else plural_raw
         # 构造显示文本
         if optional_article:
             display = f"({article}) {noun}"
         else:
-            if plural_raw:
-                display = f"{article} {noun}, {plural_raw}"
+            if plural_disp:
+                display = f"{article} {noun}, {plural_disp}"
             else:
                 display = f"{article} {noun}"
         answer = f"{article} {noun}" if article else noun
@@ -329,7 +332,7 @@ def parse_entry(idx, unit, unit_name, line):
         "article": article,
         "noun": noun,
         "plural": plural,
-        "pluralRaw": plural_raw,
+        "pluralRaw": plural_disp,
         "optionalArticle": optional_article,
         "placeholder": placeholder,
         "short": short,

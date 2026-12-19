@@ -48,8 +48,8 @@ window.DEYU_UNITS = [
     "speak": "Wer ist das?",
     "zh": "这是谁？",
     "zhAlts": [
-     "这是谁",
-     "这是谁？"
+     "这是谁？",
+     "这是谁"
     ],
     "gender": null,
     "article": null,
@@ -135,9 +135,9 @@ window.DEYU_UNITS = [
     "speak": "Guten Tag!",
     "zh": "您好！你好！",
     "zhAlts": [
-     "你好",
      "您好",
-     "您好！你好！"
+     "您好！你好！",
+     "你好"
     ],
     "gender": null,
     "article": null,
@@ -286,8 +286,8 @@ window.DEYU_UNITS = [
     "speak": "die Frau",
     "zh": "妇女，太太，夫人",
     "zhAlts": [
-     "妇女，太太，夫人",
      "妇女",
+     "妇女，太太，夫人",
      "太太",
      "夫人"
     ],
@@ -347,9 +347,9 @@ window.DEYU_UNITS = [
     "speak": "heißen",
     "zh": "名叫，叫做",
     "zhAlts": [
+     "名叫",
      "叫做",
-     "名叫，叫做",
-     "名叫"
+     "名叫，叫做"
     ],
     "gender": null,
     "article": null,
@@ -409,8 +409,8 @@ window.DEYU_UNITS = [
     "speak": "Wie bitte?",
     "zh": "您说什么？",
     "zhAlts": [
-     "您说什么？",
-     "您说什么"
+     "您说什么",
+     "您说什么？"
     ],
     "gender": null,
     "article": null,
@@ -670,7 +670,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Männer",
     "unit": 1,
     "unitName": "预备单元一",
-    "de": "der Mann, ¨-er",
+    "de": "der Mann, -̈er",
     "answer": "der Mann",
     "alts": [
      "Mann"
@@ -678,15 +678,15 @@ window.DEYU_UNITS = [
     "speak": "der Mann",
     "zh": "男人，丈夫",
     "zhAlts": [
-     "男人",
      "丈夫",
-     "男人，丈夫"
+     "男人，丈夫",
+     "男人"
     ],
     "gender": "阳性",
     "article": "der",
     "noun": "Mann",
     "plural": "Männer",
-    "pluralRaw": "¨-er",
+    "pluralRaw": "-̈er",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -826,8 +826,8 @@ window.DEYU_UNITS = [
     "speak": "Wie heißt das da auf Deutsch?",
     "zh": "这用德语怎么说？",
     "zhAlts": [
-     "这用德语怎么说",
-     "这用德语怎么说？"
+     "这用德语怎么说？",
+     "这用德语怎么说"
     ],
     "gender": null,
     "article": null,
@@ -1117,7 +1117,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Bücher",
     "unit": 1,
     "unitName": "预备单元一",
-    "de": "das Buch, ¨-er",
+    "de": "das Buch, -̈er",
     "answer": "das Buch",
     "alts": [
      "Buch"
@@ -1131,7 +1131,7 @@ window.DEYU_UNITS = [
     "article": "das",
     "noun": "Buch",
     "plural": "Bücher",
-    "pluralRaw": "¨-er",
+    "pluralRaw": "-̈er",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -1302,7 +1302,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Wände",
     "unit": 1,
     "unitName": "预备单元一",
-    "de": "die Wand, ¨-e",
+    "de": "die Wand, -̈e",
     "answer": "die Wand",
     "alts": [
      "Wand"
@@ -1316,7 +1316,7 @@ window.DEYU_UNITS = [
     "article": "die",
     "noun": "Wand",
     "plural": "Wände",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -1333,7 +1333,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Hände",
     "unit": 1,
     "unitName": "预备单元一",
-    "de": "die Hand, ¨-e",
+    "de": "die Hand, -̈e",
     "answer": "die Hand",
     "alts": [
      "Hand"
@@ -1347,7 +1347,7 @@ window.DEYU_UNITS = [
     "article": "die",
     "noun": "Hand",
     "plural": "Hände",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -1378,9 +1378,9 @@ window.DEYU_UNITS = [
     "speak": "Guten Morgen!",
     "zh": "早上好！您好！",
     "zhAlts": [
-     "早上好",
      "早上好！您好！",
-     "您好"
+     "您好",
+     "早上好"
     ],
     "gender": null,
     "article": null,
@@ -1441,9 +1441,9 @@ window.DEYU_UNITS = [
     "speak": "Guten Abend!",
     "zh": "晚上好！您好！",
     "zhAlts": [
+     "您好",
      "晚上好",
-     "晚上好！您好！",
-     "您好"
+     "晚上好！您好！"
     ],
     "gender": null,
     "article": null,
@@ -1504,10 +1504,10 @@ window.DEYU_UNITS = [
     "speak": "Wie geht's?",
     "zh": "你好吗？你（身体）怎么样？",
     "zhAlts": [
-     "你好吗",
-     "你好吗？你（身体）怎么样？",
+     "你（身体）怎么样",
      "你好吗？你怎么样？",
-     "你（身体）怎么样"
+     "你好吗",
+     "你好吗？你（身体）怎么样？"
     ],
     "gender": null,
     "article": null,
@@ -1537,10 +1537,10 @@ window.DEYU_UNITS = [
     "speak": "Wie geht es Ihnen?",
     "zh": "您好吗？您（身体）怎么样？",
     "zhAlts": [
-     "您（身体）怎么样",
      "您好吗？您（身体）怎么样？",
      "您好吗",
-     "您好吗？您怎么样？"
+     "您好吗？您怎么样？",
+     "您（身体）怎么样"
     ],
     "gender": null,
     "article": null,
@@ -1656,8 +1656,8 @@ window.DEYU_UNITS = [
     "speak": "Und dir?",
     "zh": "你呢？",
     "zhAlts": [
-     "你呢",
-     "你呢？"
+     "你呢？",
+     "你呢"
     ],
     "gender": null,
     "article": null,
@@ -1713,10 +1713,10 @@ window.DEYU_UNITS = [
     "speak": "ganz",
     "zh": "完全，十分；相当",
     "zhAlts": [
-     "完全，十分；相当",
-     "完全",
+     "十分",
      "相当",
-     "十分"
+     "完全，十分；相当",
+     "完全"
     ],
     "gender": null,
     "article": null,
@@ -1743,9 +1743,9 @@ window.DEYU_UNITS = [
     "speak": "ganz gut",
     "zh": "挺好，还好",
     "zhAlts": [
-     "挺好",
      "挺好，还好",
-     "还好"
+     "还好",
+     "挺好"
     ],
     "gender": null,
     "article": null,
@@ -1922,8 +1922,8 @@ window.DEYU_UNITS = [
     "zh": "还好，还不错，马马虎虎。",
     "zhAlts": [
      "还好",
-     "还好，还不错，马马虎虎。",
      "马马虎虎",
+     "还好，还不错，马马虎虎。",
      "还不错"
     ],
     "gender": null,
@@ -1953,9 +1953,9 @@ window.DEYU_UNITS = [
     "speak": "Es geht.",
     "zh": "还行，还好，还可以",
     "zhAlts": [
-     "还行",
-     "还行，还好，还可以",
      "还可以",
+     "还行，还好，还可以",
+     "还行",
      "还好"
     ],
     "gender": null,
@@ -2012,9 +2012,9 @@ window.DEYU_UNITS = [
     "speak": "na",
     "zh": "好吧，那就",
     "zhAlts": [
+     "那就",
      "好吧",
-     "好吧，那就",
-     "那就"
+     "好吧，那就"
     ],
     "gender": null,
     "article": null,
@@ -2041,9 +2041,9 @@ window.DEYU_UNITS = [
     "speak": "Alles Gute!",
     "zh": "（祝你）一切顺利！",
     "zhAlts": [
-     "（祝你）一切顺利",
      "（祝你）一切顺利！",
-     "一切顺利！"
+     "一切顺利！",
+     "（祝你）一切顺利"
     ],
     "gender": null,
     "article": null,
@@ -2074,9 +2074,9 @@ window.DEYU_UNITS = [
     "speak": "die Verzeihung",
     "zh": "原谅，宽恕",
     "zhAlts": [
-     "宽恕",
      "原谅",
-     "原谅，宽恕"
+     "原谅，宽恕",
+     "宽恕"
     ],
     "gender": "阴性",
     "article": "die",
@@ -2105,10 +2105,10 @@ window.DEYU_UNITS = [
     "speak": "Verzeihung!",
     "zh": "请问，劳驾；对不起！",
     "zhAlts": [
+     "请问，劳驾；对不起！",
      "对不起",
      "劳驾",
-     "请问",
-     "请问，劳驾；对不起！"
+     "请问"
     ],
     "gender": null,
     "article": null,
@@ -2194,8 +2194,8 @@ window.DEYU_UNITS = [
     "zh": "原谅，抱歉",
     "zhAlts": [
      "抱歉",
-     "原谅，抱歉",
-     "原谅"
+     "原谅",
+     "原谅，抱歉"
     ],
     "gender": "阴性",
     "article": "die",
@@ -2225,9 +2225,9 @@ window.DEYU_UNITS = [
     "zh": "噢，对不起！噢，请原谅！",
     "zhAlts": [
      "噢，对不起！噢，请原谅！",
-     "噢",
      "对不起",
-     "请原谅"
+     "请原谅",
+     "噢"
     ],
     "gender": null,
     "article": null,
@@ -2256,8 +2256,8 @@ window.DEYU_UNITS = [
     "speak": "Heißt das ...?",
     "zh": "这叫……吗？",
     "zhAlts": [
-     "这叫……吗？",
-     "这叫……吗"
+     "这叫……吗",
+     "这叫……吗？"
     ],
     "gender": null,
     "article": null,
@@ -2286,8 +2286,8 @@ window.DEYU_UNITS = [
     "speak": "Ist das ...?",
     "zh": "这是……吗？",
     "zhAlts": [
-     "这是……吗？",
-     "这是……吗"
+     "这是……吗",
+     "这是……吗？"
     ],
     "gender": null,
     "article": null,
@@ -2402,7 +2402,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Häüser",
     "unit": 2,
     "unitName": "预备单元二",
-    "de": "das Haus, ¨-er",
+    "de": "das Haus, -̈er",
     "answer": "das Haus",
     "alts": [
      "Haus"
@@ -2416,7 +2416,7 @@ window.DEYU_UNITS = [
     "article": "das",
     "noun": "Haus",
     "plural": "Häüser",
-    "pluralRaw": "¨-er",
+    "pluralRaw": "-̈er",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -2442,8 +2442,8 @@ window.DEYU_UNITS = [
     "zh": "公共汽车，大轿车",
     "zhAlts": [
      "公共汽车，大轿车",
-     "大轿车",
-     "公共汽车"
+     "公共汽车",
+     "大轿车"
     ],
     "gender": "阳性",
     "article": "der",
@@ -2631,9 +2631,9 @@ window.DEYU_UNITS = [
     "speak": "Woher kommt X?",
     "zh": "某某是哪里人/从哪儿来？",
     "zhAlts": [
-     "从哪儿来",
      "某某是哪里人",
-     "某某是哪里人/从哪儿来？"
+     "某某是哪里人/从哪儿来？",
+     "从哪儿来"
     ],
     "gender": null,
     "article": null,
@@ -2723,8 +2723,8 @@ window.DEYU_UNITS = [
     "speak": "Sie kommt",
     "zh": "她来自……。她是……人。",
     "zhAlts": [
-     "她来自……。她是……人。",
      "她是……人",
+     "她来自……。她是……人。",
      "她来自……"
     ],
     "gender": null,
@@ -2783,8 +2783,8 @@ window.DEYU_UNITS = [
     "speak": "Was ist X?",
     "zh": "某某是干什么的？",
     "zhAlts": [
-     "某某是干什么的？",
-     "某某是干什么的"
+     "某某是干什么的",
+     "某某是干什么的？"
     ],
     "gender": null,
     "article": null,
@@ -2879,8 +2879,8 @@ window.DEYU_UNITS = [
     "zh": "（中、小）学生",
     "zhAlts": [
      "（中、小）学生",
-     "学生",
      "（中",
+     "学生",
      "小）学生"
     ],
     "gender": "阳性",
@@ -3152,9 +3152,9 @@ window.DEYU_UNITS = [
     "speak": "das Internet",
     "zh": "国际互联网，因特网",
     "zhAlts": [
-     "国际互联网",
      "国际互联网，因特网",
-     "因特网"
+     "因特网",
+     "国际互联网"
     ],
     "gender": "中性",
     "article": "das",
@@ -3193,9 +3193,9 @@ window.DEYU_UNITS = [
     "speak": "die Zahl",
     "zh": "数，数字",
     "zhAlts": [
+     "数",
      "数，数字",
-     "数字",
-     "数"
+     "数字"
     ],
     "gender": "阴性",
     "article": "die",
@@ -3633,10 +3633,10 @@ window.DEYU_UNITS = [
     "speak": "die Straße",
     "zh": "街，街道，公路",
     "zhAlts": [
-     "街，街道，公路",
      "街道",
      "公路",
-     "街"
+     "街",
+     "街，街道，公路"
     ],
     "gender": "阴性",
     "article": "die",
@@ -3668,9 +3668,9 @@ window.DEYU_UNITS = [
     "zh": "编号，号，号码",
     "zhAlts": [
      "号码",
-     "编号，号，号码",
      "号",
-     "编号"
+     "编号",
+     "编号，号，号码"
     ],
     "gender": "阴性",
     "article": "die",
@@ -3757,7 +3757,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Städte",
     "unit": 4,
     "unitName": "预备单元四",
-    "de": "die Stadt, ¨-e",
+    "de": "die Stadt, -̈e",
     "answer": "die Stadt",
     "alts": [
      "Stadt"
@@ -3771,7 +3771,7 @@ window.DEYU_UNITS = [
     "article": "die",
     "noun": "Stadt",
     "plural": "Städte",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -3798,8 +3798,8 @@ window.DEYU_UNITS = [
     "zh": "或: Telefon), -e 电话",
     "zhAlts": [
      "-e 电话",
-     "或: Telefon)",
-     "或: Telefon), -e 电话"
+     "或: Telefon), -e 电话",
+     "或: Telefon)"
     ],
     "gender": "中性",
     "article": "das",
@@ -3985,9 +3985,9 @@ window.DEYU_UNITS = [
     "speak": "nehmen",
     "zh": "拿，取",
     "zhAlts": [
-     "拿",
+     "拿，取",
      "取",
-     "拿，取"
+     "拿"
     ],
     "gender": null,
     "article": null,
@@ -4012,7 +4012,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Plätze",
     "unit": 4,
     "unitName": "预备单元四",
-    "de": "der Platz, ¨-e",
+    "de": "der Platz, -̈e",
     "answer": "der Platz",
     "alts": [
      "Platz"
@@ -4021,14 +4021,14 @@ window.DEYU_UNITS = [
     "zh": "座位；广场",
     "zhAlts": [
      "座位",
-     "座位；广场",
-     "广场"
+     "广场",
+     "座位；广场"
     ],
     "gender": "阳性",
     "article": "der",
     "noun": "Platz",
     "plural": "Plätze",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -4082,8 +4082,8 @@ window.DEYU_UNITS = [
     "speak": "wo",
     "zh": "哪里，在什么地方",
     "zhAlts": [
-     "哪里",
      "哪里，在什么地方",
+     "哪里",
      "在什么地方"
     ],
     "gender": null,
@@ -4198,8 +4198,8 @@ window.DEYU_UNITS = [
     "speak": "Lauter bitte!",
     "zh": "请大声点儿！",
     "zhAlts": [
-     "请大声点儿",
-     "请大声点儿！"
+     "请大声点儿！",
+     "请大声点儿"
     ],
     "gender": null,
     "article": null,
@@ -4461,8 +4461,8 @@ window.DEYU_UNITS = [
     "speak": "Noch einmal bitte!",
     "zh": "请再来一次！",
     "zhAlts": [
-     "请再来一次！",
-     "请再来一次"
+     "请再来一次",
+     "请再来一次！"
     ],
     "gender": null,
     "article": null,
@@ -4548,7 +4548,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Länder",
     "unit": 4,
     "unitName": "预备单元四",
-    "de": "das Land, ¨-er",
+    "de": "das Land, -̈er",
     "answer": "das Land",
     "alts": [
      "Land"
@@ -4562,7 +4562,7 @@ window.DEYU_UNITS = [
     "article": "das",
     "noun": "Land",
     "plural": "Länder",
-    "pluralRaw": "¨-er",
+    "pluralRaw": "-̈er",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -4580,7 +4580,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Hüte",
     "unit": 4,
     "unitName": "预备单元四",
-    "de": "der Hut, ¨-e",
+    "de": "der Hut, -̈e",
     "answer": "der Hut",
     "alts": [
      "Hut"
@@ -4589,14 +4589,14 @@ window.DEYU_UNITS = [
     "zh": "帽，礼帽",
     "zhAlts": [
      "礼帽",
-     "帽",
-     "帽，礼帽"
+     "帽，礼帽",
+     "帽"
     ],
     "gender": "阳性",
     "article": "der",
     "noun": "Hut",
     "plural": "Hüte",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -4751,9 +4751,9 @@ window.DEYU_UNITS = [
     "speak": "der Unterricht",
     "zh": "上课，授课",
     "zhAlts": [
+     "上课",
      "上课，授课",
-     "授课",
-     "上课"
+     "授课"
     ],
     "gender": "阳性",
     "article": "der",
@@ -4776,7 +4776,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Stühle",
     "unit": 5,
     "unitName": "预备单元五",
-    "de": "der Stuhl, ¨-e",
+    "de": "der Stuhl, -̈e",
     "answer": "der Stuhl",
     "alts": [
      "Stuhl"
@@ -4790,7 +4790,7 @@ window.DEYU_UNITS = [
     "article": "der",
     "noun": "Stuhl",
     "plural": "Stühle",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -4968,9 +4968,9 @@ window.DEYU_UNITS = [
     "speak": "fragen",
     "zh": "问，提问",
     "zhAlts": [
-     "问",
      "提问",
-     "问，提问"
+     "问，提问",
+     "问"
     ],
     "gender": null,
     "article": null,
@@ -5033,8 +5033,8 @@ window.DEYU_UNITS = [
     "zh": "袋，书包",
     "zhAlts": [
      "袋",
-     "袋，书包",
-     "书包"
+     "书包",
+     "袋，书包"
     ],
     "gender": "阴性",
     "article": "die",
@@ -5394,9 +5394,9 @@ window.DEYU_UNITS = [
     "speak": "der Punkt",
     "zh": "点；句号；正点",
     "zhAlts": [
-     "点；句号；正点",
-     "句号",
      "正点",
+     "句号",
+     "点；句号；正点",
      "点"
     ],
     "gender": "阳性",
@@ -5426,9 +5426,9 @@ window.DEYU_UNITS = [
     "speak": "tschüss",
     "zh": "再见，回见",
     "zhAlts": [
+     "回见",
      "再见",
-     "再见，回见",
-     "回见"
+     "再见，回见"
     ],
     "gender": null,
     "article": null,
@@ -5616,9 +5616,9 @@ window.DEYU_UNITS = [
     "speak": "arbeiten",
     "zh": "劳动，工作",
     "zhAlts": [
-     "劳动，工作",
+     "劳动",
      "工作",
-     "劳动"
+     "劳动，工作"
     ],
     "gender": null,
     "article": null,
@@ -5946,7 +5946,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Arzte",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "der Arzt, ¨-e",
+    "de": "der Arzt, -̈e",
     "answer": "der Arzt",
     "alts": [
      "Arzt"
@@ -5960,7 +5960,7 @@ window.DEYU_UNITS = [
     "article": "der",
     "noun": "Arzt",
     "plural": "Arzte",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -6014,11 +6014,11 @@ window.DEYU_UNITS = [
     "speak": "ah!",
     "zh": "啊！（表示惊讶、赞叹等）",
     "zhAlts": [
+     "赞叹等）",
+     "啊！（表示惊讶、赞叹等）",
      "啊",
      "（表示惊讶",
-     "啊！",
-     "啊！（表示惊讶、赞叹等）",
-     "赞叹等）"
+     "啊！"
     ],
     "gender": null,
     "article": null,
@@ -6169,8 +6169,8 @@ window.DEYU_UNITS = [
     "speak": "Er ist 21 Jahre alt.",
     "zh": "他21岁。",
     "zhAlts": [
-     "他21岁。",
-     "他21岁"
+     "他21岁",
+     "他21岁。"
     ],
     "gender": null,
     "article": null,
@@ -6193,7 +6193,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Söhne",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "der Sohn, ¨-e",
+    "de": "der Sohn, -̈e",
     "answer": "der Sohn",
     "alts": [
      "Sohn"
@@ -6207,7 +6207,7 @@ window.DEYU_UNITS = [
     "article": "der",
     "noun": "Sohn",
     "plural": "Söhne",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -6224,7 +6224,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Töchter",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "die Tochter, ¨-",
+    "de": "die Tochter, -̈",
     "answer": "die Tochter",
     "alts": [
      "Tochter"
@@ -6238,7 +6238,7 @@ window.DEYU_UNITS = [
     "article": "die",
     "noun": "Tochter",
     "plural": "Töchter",
-    "pluralRaw": "¨-",
+    "pluralRaw": "-̈",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -6289,9 +6289,9 @@ window.DEYU_UNITS = [
     "zh": "上大学；攻读；研究",
     "zhAlts": [
      "研究",
+     "上大学",
      "上大学；攻读；研究",
-     "攻读",
-     "上大学"
+     "攻读"
     ],
     "gender": null,
     "article": null,
@@ -6347,7 +6347,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Brüder",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "der Bruder, ¨-",
+    "de": "der Bruder, -̈",
     "answer": "der Bruder",
     "alts": [
      "Bruder"
@@ -6361,7 +6361,7 @@ window.DEYU_UNITS = [
     "article": "der",
     "noun": "Bruder",
     "plural": "Brüder",
-    "pluralRaw": "¨-",
+    "pluralRaw": "-̈",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -6409,7 +6409,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Väter",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "der Vater, ¨-",
+    "de": "der Vater, -̈",
     "answer": "der Vater",
     "alts": [
      "Vater"
@@ -6423,7 +6423,7 @@ window.DEYU_UNITS = [
     "article": "der",
     "noun": "Vater",
     "plural": "Väter",
-    "pluralRaw": "¨-",
+    "pluralRaw": "-̈",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -6440,7 +6440,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Mütter",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "die Mutter, ¨-",
+    "de": "die Mutter, -̈",
     "answer": "die Mutter",
     "alts": [
      "Mutter"
@@ -6454,7 +6454,7 @@ window.DEYU_UNITS = [
     "article": "die",
     "noun": "Mutter",
     "plural": "Mütter",
-    "pluralRaw": "¨-",
+    "pluralRaw": "-̈",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -6694,9 +6694,9 @@ window.DEYU_UNITS = [
     "speak": "die Hausfrau",
     "zh": "家庭妇女，家庭主妇",
     "zhAlts": [
+     "家庭主妇",
      "家庭妇女，家庭主妇",
-     "家庭妇女",
-     "家庭主妇"
+     "家庭妇女"
     ],
     "gender": "阴性",
     "article": "die",
@@ -6727,9 +6727,9 @@ window.DEYU_UNITS = [
     "speak": "der Studienfreund",
     "zh": "大学学友，同学",
     "zhAlts": [
-     "同学",
+     "大学学友",
      "大学学友，同学",
-     "大学学友"
+     "同学"
     ],
     "gender": "阳性",
     "article": "der",
@@ -6816,9 +6816,9 @@ window.DEYU_UNITS = [
     "speak": "zusammen",
     "zh": "一起，一同",
     "zhAlts": [
-     "一起，一同",
+     "一同",
      "一起",
-     "一同"
+     "一起，一同"
     ],
     "gender": null,
     "article": null,
@@ -6990,10 +6990,10 @@ window.DEYU_UNITS = [
     "speak": "denn",
     "zh": "究竟，到底（语气词）",
     "zhAlts": [
-     "究竟，到底（语气词）",
      "究竟",
      "究竟，到底",
-     "到底（语气词）"
+     "到底（语气词）",
+     "究竟，到底（语气词）"
     ],
     "gender": null,
     "article": null,
@@ -7020,8 +7020,8 @@ window.DEYU_UNITS = [
     "speak": "super",
     "zh": "超级；棒极了",
     "zhAlts": [
-     "超级；棒极了",
      "超级",
+     "超级；棒极了",
      "棒极了"
     ],
     "gender": null,
@@ -7054,10 +7054,10 @@ window.DEYU_UNITS = [
     "speak": "okay",
     "zh": "好吧，可以，就这样",
     "zhAlts": [
-     "好吧，可以，就这样",
      "好吧",
      "可以",
-     "就这样"
+     "就这样",
+     "好吧，可以，就这样"
     ],
     "gender": null,
     "article": null,
@@ -7084,8 +7084,8 @@ window.DEYU_UNITS = [
     "speak": "Bis bald!",
     "zh": "回头见！",
     "zhAlts": [
-     "回头见！",
-     "回头见"
+     "回头见",
+     "回头见！"
     ],
     "gender": null,
     "article": null,
@@ -7143,9 +7143,9 @@ window.DEYU_UNITS = [
     "speak": "das Gespräch",
     "zh": "会话，谈话",
     "zhAlts": [
-     "谈话",
      "会话，谈话",
-     "会话"
+     "会话",
+     "谈话"
     ],
     "gender": "中性",
     "article": "das",
@@ -7325,7 +7325,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Gärten",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "der Garten, ¨-",
+    "de": "der Garten, -̈",
     "answer": "der Garten",
     "alts": [
      "Garten"
@@ -7339,7 +7339,7 @@ window.DEYU_UNITS = [
     "article": "der",
     "noun": "Garten",
     "plural": "Gärten",
-    "pluralRaw": "¨-",
+    "pluralRaw": "-̈",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
@@ -7426,9 +7426,9 @@ window.DEYU_UNITS = [
     "speak": "das Theater",
     "zh": "剧院，戏院",
     "zhAlts": [
-     "戏院",
+     "剧院",
      "剧院，戏院",
-     "剧院"
+     "戏院"
     ],
     "gender": "中性",
     "article": "das",
@@ -7509,7 +7509,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Füßbälle",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "der Fußball, ¨-e",
+    "de": "der Fußball, -̈e",
     "answer": "der Fußball",
     "alts": [
      "Fußball"
@@ -7523,7 +7523,7 @@ window.DEYU_UNITS = [
     "article": "der",
     "noun": "Fußball",
     "plural": "Füßbälle",
-    "pluralRaw": "¨-e",
+    "pluralRaw": "-̈e",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,
