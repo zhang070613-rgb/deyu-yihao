@@ -162,11 +162,12 @@
     }).join("") + "</div>";
   }
   function umlautBar(action) {
+    var hot = { "ä": "Alt+A", "ö": "Alt+O", "ü": "Alt+U", "ß": "Alt+S" };
     return '<div class="umlaut-bar" aria-label="变音符号快捷输入">' +
       ["ä", "ö", "ü", "ß"].map(function (c) {
-        return '<button type="button" class="umlaut-btn" data-action="' + action + '" data-val="' + c + '">' + c + "</button>";
+        return '<button type="button" class="umlaut-btn" data-action="' + action + '" data-val="' + c + '" title="快捷键 ' + hot[c] + '（加 Shift 大写）">' + c + "</button>";
       }).join("") +
-      '<span class="umlaut-tip">也可以写 ae / oe / ue / ss</span></div>';
+      '<span class="umlaut-tip">快捷键 Alt+A / O / U / S（+Shift 大写）· 也可写 ae / oe / ue / ss</span></div>';
   }
   function feedbackIcon(ok) { return ok ? icon("check", 18) : icon("x", 18); }
 
@@ -1551,6 +1552,24 @@
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { if (App.modal) { closeModal(); return; } }
+    // 变音字母快捷键：Alt+A/O/U/S → ä/ö/ü/ß；加 Shift → 大写 Ä/Ö/Ü
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.target && e.target.id) {
+      var tid = e.target.id;
+      if (tid === "practice-input" || tid === "gq-input" || tid === "exam-input") {
+        var codeMap = { KeyA: "a", KeyO: "o", KeyU: "u", KeyS: "s" };
+        var keyMap = { a: "a", o: "o", u: "u", s: "s" };
+        var k = (e.code && codeMap[e.code]) || keyMap[(e.key || "").toLowerCase()];
+        if (k) {
+          e.preventDefault();
+          var ch = { a: "ä", o: "ö", u: "ü", s: "ß" }[k];
+          if (e.shiftKey && ch !== "ß") ch = ch.toUpperCase();
+          if (tid === "practice-input") insertChar("practice-input", ch, function (v) { if (App.practice) App.practice.input = v; });
+          else if (tid === "gq-input") insertChar("gq-input", ch, function (v) { if (App.gQuiz) App.gQuiz.input = v; });
+          else insertChar("exam-input", ch, function (v) { if (App.exam) App.exam.answers[App.exam.idx] = v; });
+          return;
+        }
+      }
+    }
     var tag = (e.target && e.target.tagName) || "";
     var inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
     // 墨墨背词快捷键
