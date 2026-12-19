@@ -300,6 +300,15 @@ a { color: var(--blue); }
 .memo-limit-note .ic { color: var(--green-ink); margin-top: 2px; }
 .memo-limit-note b { color: var(--green-ink); }
 .result-wrap .memo-limit-note { text-align: left; margin-top: 16px; }
+.num-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.num-input {
+  width: 86px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff;
+  font: 700 15px var(--font); color: var(--ink); text-align: center; outline: none; font-variant-numeric: tabular-nums;
+}
+.num-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(88,204,2,.14); }
+.ebb-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 8px 0 8px; }
+.ebb-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fff; border: 1px solid #d9f2c2; color: var(--green-ink); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ebb-arrow { color: #a3b892; font-size: 11px; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 14px; border-top: 1px solid var(--line-2); }
 .setting-row:first-of-type { border-top: 0; }
 .setting-row label { color: var(--ink); }

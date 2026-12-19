@@ -34,7 +34,12 @@
   /* ---------- 工具 ---------- */
   var DAY = 86400000;
   NS.DAY = DAY;
-  NS.BOX_DAYS = [0, 1, 2, 4, 7, 15];
+  // 艾宾浩斯遗忘曲线复习间隔：5分钟 → 30分钟 → 12小时 → 1天 → 2天 → 4天 → 7天 → 15天 → 30天
+  NS.EBB_MIN = [5, 30, 720, 1440, 2880, 5760, 10080, 21600, 43200];
+  NS.EBB_MS = NS.EBB_MIN.map(function (m) { return m * 60000; });
+  NS.EBB_LABELS = ["5 分钟", "30 分钟", "12 小时", "1 天", "2 天", "4 天", "7 天", "15 天", "30 天"];
+  NS.MASTER_STAGE = 7;
+  NS.isMastered = function (p) { return !!(p && p.seen && (p.stage || 0) >= NS.MASTER_STAGE); };
 
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
   NS.dateKey = function (d) {
@@ -84,8 +89,8 @@
       daily: {},
       exams: [],
       settings: {
+        dailyLearn: 20,
         dailyNew: 20,
-        sessionSize: 20,
         practiceCount: 10,
         examCount: 20,
         scope: "all",
@@ -94,23 +99,48 @@
       }
     };
   }
+  function clampLearn(v) {
+    var n = Number(v);
+    if (!isFinite(n)) n = 20;
+    n = Math.round(n);
+    return Math.max(0, Math.min(500, n));
+  }
+  // 兼容旧版缓存：box 模型 → 艾宾浩斯 stage 模型；旧 dailyNew/sessionSize → dailyLearn
+  function normalizeState(s) {
+    var base = defaultState();
+    var out = Object.assign(base, s || {});
+    out.settings = Object.assign(base.settings, (s && s.settings) || {});
+    out.vocab = (s && s.vocab) || {};
+    out.wrongVocab = (s && s.wrongVocab) || {};
+    out.wrongGrammar = (s && s.wrongGrammar) || {};
+    out.grammar = (s && s.grammar) || {};
+    out.daily = (s && s.daily) || {};
+    out.exams = (s && s.exams) || [];
+    var st = out.settings;
+    if (st.dailyLearn == null) {
+      var dn = Number(st.dailyNew);
+      if (!isFinite(dn) || dn < 0) dn = 20;
+      st.dailyLearn = dn >= 999 ? (NS.words.length || 246) : dn;
+    }
+    st.dailyLearn = clampLearn(st.dailyLearn);
+    st.dailyNew = st.dailyLearn;
+    var boxMap = { 0: 1, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8 };
+    Object.keys(out.vocab).forEach(function (id) {
+      var p = out.vocab[id];
+      if (!p) return;
+      if (p.stage == null) p.stage = boxMap[p.box || 0] || 1;
+      if (typeof p.due !== "number") p.due = 0;
+      if (!p.firstDay && p.last) p.firstDay = NS.dateKey(new Date(p.last));
+    });
+    return out;
+  }
+  NS.normalizeState = normalizeState;
   function load() {
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         var s = JSON.parse(raw);
-        if (s && s.v === 1) {
-          var base = defaultState();
-          var out = Object.assign(base, s);
-          out.settings = Object.assign(base.settings, s.settings || {});
-          out.vocab = s.vocab || {};
-          out.wrongVocab = s.wrongVocab || {};
-          out.wrongGrammar = s.wrongGrammar || {};
-          out.grammar = s.grammar || {};
-          out.daily = s.daily || {};
-          out.exams = s.exams || [];
-          return out;
-        }
+        if (s && s.v === 1) return normalizeState(s);
       }
     } catch (e) {}
     return defaultState();
@@ -137,26 +167,29 @@
     var now = Date.now();
     var p = NS.state.vocab[id];
     var isNew = !p || !p.seen;
-    if (!p) p = NS.state.vocab[id] = { box: 0, due: 0, seen: true, right: 0, wrong: 0, last: 0, firstDay: NS.todayKey() };
+    if (!p) p = NS.state.vocab[id] = { stage: 0, due: 0, seen: true, right: 0, wrong: 0, last: 0, firstDay: NS.todayKey() };
     if (!p.seen) { p.seen = true; if (!p.firstDay) p.firstDay = NS.todayKey(); }
+    if (p.stage == null) p.stage = 0;
+    if (isNew) p.stage = 0;
     p.last = now;
+    var EBB = NS.EBB_MS;
     if (rating === "know") {
-      p.box = Math.min((p.box || 0) + 1, 5);
+      p.stage = Math.min((p.stage || 0) + 1, EBB.length);
       p.right = (p.right || 0) + 1;
-      p.due = now + NS.BOX_DAYS[p.box] * DAY;
+      p.due = now + EBB[p.stage - 1];
     } else if (rating === "fuzzy") {
-      p.box = Math.min(Math.max(p.box || 0, 1), 3);
-      p.due = now + 12 * 3600 * 1000;
+      p.stage = Math.max(1, (p.stage || 1) - 1);
       p.right = (p.right || 0) + 1;
+      p.due = now + EBB[p.stage - 1];
     } else {
-      p.box = 0;
+      p.stage = 1;
       p.wrong = (p.wrong || 0) + 1;
-      p.due = now + 10 * 60 * 1000;
+      p.due = now + EBB[0];
       NS.addWrongVocab(id, "memorize");
     }
     NS.recordDaily(rating === "know");
     NS.save();
-    return { isNew: isNew, box: p.box };
+    return { isNew: isNew, stage: p.stage, due: p.due };
   };
 
   /* ---------- 错题本 ---------- */
@@ -289,6 +322,11 @@
     var u = NS.units.filter(function (x) { return x.unit === n; })[0];
     return u ? u.name : "全部单元";
   };
+  NS.dailyLearn = function () {
+    var s = NS.state.settings;
+    var v = s.dailyLearn != null ? s.dailyLearn : s.dailyNew;
+    return clampLearn(v);
+  };
   NS.memoCounts = function (scope) {
     var now = Date.now(), today = NS.todayKey();
     var pool = NS.getScopeWords(scope);
@@ -298,34 +336,35 @@
       if (p && p.seen) {
         seen++;
         if (p.due <= now) due++;
-        if (p.box >= 4) mastered++;
+        if (NS.isMastered(p)) mastered++;
         if (p.firstDay === today) newDone++;
       } else fresh++;
     });
-    var limit = Math.max(0, (NS.state.settings.dailyNew || 20) - newDone);
-    return { due: due, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, total: pool.length };
+    var dl = NS.dailyLearn();
+    var limit = Math.max(0, dl - newDone);
+    return { due: due, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, total: pool.length, dailyLearn: dl };
   };
   NS.buildMemorizeQueue = function (scope, opts) {
     opts = opts || {};
     var now = Date.now();
     var pool = NS.getScopeWords(scope);
     if (opts.ids) pool = NS.words.filter(function (w) { return opts.ids.indexOf(w.id) >= 0; });
+    // 今日计划 = 所有到期复习（含 5 分钟/30 分钟/12 小时等短间隔）+ 新词（不超过每日学习量剩余额度）
     var due = pool.filter(function (w) {
       var p = NS.state.vocab[w.id]; return p && p.seen && p.due <= now;
     }).sort(function (a, b) { return NS.state.vocab[a.id].due - NS.state.vocab[b.id].due; });
     var fresh = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return !p || !p.seen; });
     var today = NS.todayKey();
     var newDone = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.firstDay === today; }).length;
-    var limit = Math.max(0, (NS.state.settings.dailyNew || 20) - newDone);
+    var dl = NS.dailyLearn();
+    var limit = Math.max(0, dl - newDone);
     var q = due.concat(fresh.slice(0, limit));
     var free = false;
     if (!q.length) {
       var seenPool = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.seen; });
-      var base = seenPool.length ? seenPool : pool;
-      q = NS.shuffle(base).slice(0, NS.state.settings.sessionSize || 20);
+      q = NS.shuffle(seenPool).slice(0, 20);
       free = true;
     }
-    q = q.slice(0, NS.state.settings.sessionSize || 20);
     return { ids: q.map(function (w) { return w.id; }), free: free };
   };
   NS.pickModeForWord = function (w, mode) {
@@ -372,7 +411,7 @@
     var seen = 0, mastered = 0, due = 0;
     NS.words.forEach(function (w) {
       var p = NS.state.vocab[w.id];
-      if (p && p.seen) { seen++; if (p.box >= 4) mastered++; if (p.due <= now) due++; }
+      if (p && p.seen) { seen++; if (NS.isMastered(p)) mastered++; if (p.due <= now) due++; }
     });
     var totalA = 0, totalC = 0, studyDays = 0;
     Object.keys(NS.state.daily).forEach(function (k) {

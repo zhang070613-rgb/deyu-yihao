@@ -248,12 +248,14 @@
   }
   function renderHome() {
     var stats = D.getStats();
-    var scope = S.settings.scope || "all";
-    var mc = D.memoCounts(scope);
     var todayA = (S.daily[D.todayKey()] || {}).a || 0;
-    var goal = S.settings.dailyNew || 20;
+    var goal = D.dailyLearn();
     var allMc = D.memoCounts("all");
-    var startLabel = (allMc.due + allMc.newRemaining > 0) ? "开始今日背词" : "自由复习 20 个";
+    var startLabel = (allMc.due + allMc.newRemaining > 0) ? "开始今日学习" : "自由复习 20 个";
+    var todayNumHTML = goal > 0
+      ? '<b>' + allMc.newDone + '</b><span>/ ' + goal + ' 词新词</span>'
+      : '<b>' + todayA + '</b><span>题练习 · 今日仅复习</span>';
+    var todayBarPct = goal > 0 ? pctOf(Math.min(allMc.newDone, goal), goal) : (todayA > 0 ? 100 : 0);
     var sampleWord = D.words.filter(function (w) { return w.bare === "Tag"; })[0];
     var sample = sampleWord ? sampleWord.bare : "Tag";
 
@@ -261,7 +263,7 @@
       var seen = 0, mastered = 0;
       u.words.forEach(function (w) {
         var p = S.vocab[w.id];
-        if (p && p.seen) { seen++; if (p.box >= 4) mastered++; }
+        if (p && p.seen) { seen++; if (D.isMastered(p)) mastered++; }
       });
       var pct = pctOf(seen, u.count);
       return '<a class="unit-card" href="#/memorize" data-action="open-unit" data-val="u' + u.unit + '" style="--uc:' + unitColors(u.unit) + '">' +
@@ -313,12 +315,12 @@
 
       '<section class="today-card">' +
         '<div class="today-left">' +
-          '<div class="today-eyebrow">' + icon("clock", 15) + " 今日计划</div>" +
-          '<div class="today-num"><b>' + todayA + "</b><span>/ " + goal + " 词</span></div>" +
-          bar(pctOf(Math.min(todayA, goal), goal), "bar-green") +
-          '<div class="today-meta">待复习 ' + allMc.due + " 个 · 可学新词 " + allMc.newRemaining + " 个 · 已掌握 " + stats.mastered + " 个</div>" +
+          '<div class="today-eyebrow">' + icon("clock", 15) + " 今日计划 · 艾宾浩斯复习</div>" +
+          '<div class="today-num">' + todayNumHTML + "</div>" +
+          bar(todayBarPct, "bar-green") +
+          '<div class="today-meta">到期复习 ' + allMc.due + " 个 · 今日剩余新词 " + allMc.newRemaining + " 个 · 已掌握 " + stats.mastered + " 个</div>" +
         "</div>" +
-        '<button class="btn btn-primary" data-action="start-memo">' + (allMc.due + allMc.newRemaining > 0 ? "继续背词" : "自由复习") + "</button>" +
+        '<button class="btn btn-primary" data-action="start-memo">' + (allMc.due + allMc.newRemaining > 0 ? "开始今日学习" : "自由复习") + "</button>" +
       "</section>" +
 
       '<section class="stat-grid">' +
@@ -354,44 +356,47 @@
   function startMemo() {
     var scope = S.settings.scope || "all";
     var q = D.buildMemorizeQueue(scope);
-    if (!q.ids.length) { toast("这个范围还没有单词"); return; }
+    if (!q.ids.length) { toast("今天没有可学内容：每日学习量为 0 且没有到期复习，把学习量调大一点即可"); return; }
     App.memo = { scope: scope, queue: q.ids, idx: 0, flipped: false, results: { know: 0, fuzzy: 0, unknown: 0 }, free: q.free, repeat: {}, done: false };
     goRoute("#/memorize");
   }
-  function dailyNewOptions(cur) {
-    return [10, 20, 30, 40, 60, 999].map(function (n) {
-      return '<option value="' + n + '" ' + (Number(cur) === n ? "selected" : "") + ">" + (n >= 999 ? "不限" : n + " 词") + "</option>";
-    }).join("");
+  function dailyLearnInput() {
+    return '<span class="num-field"><input type="number" class="num-input" data-setting="dailyLearn" min="0" max="500" step="1" inputmode="numeric" value="' + D.dailyLearn() + '"><span>个新词 / 天</span></span>';
+  }
+  function ebbStepsHTML() {
+    return '<div class="ebb-steps">' + D.EBB_LABELS.map(function (l, i) {
+      return (i ? '<span class="ebb-arrow">→</span>' : "") + '<span class="ebb-chip">' + l + "</span>";
+    }).join("") + "</div>";
   }
   function renderMemoSetup() {
     var scope = S.settings.scope || "all";
     var mc = D.memoCounts(scope);
-    var hasTask = mc.due + mc.newRemaining > 0;
-    var dn = S.settings.dailyNew || 20;
-    var dnLabel = dn >= 999 ? "不限" : dn + " 个";
-    var sess = S.settings.sessionSize || 20;
-    var btnN = Math.min(sess, mc.due + mc.newRemaining);
-    var limitNote = dn >= 999
-      ? "今日新词不限制：当前范围还有 " + mc.newRemaining + " 个新词没学。"
-      : "今日新词已学 " + mc.newDone + " / " + dn + " 个，还能学 " + mc.newRemaining + " 个新词。";
-    return pageHead("MEMORIZE", "墨墨背词", "卡片正面只有一个单词，点开后才有完整形式和中文。") +
+    var dl = mc.dailyLearn;
+    var totalToday = mc.due + mc.newRemaining;
+    var hasTask = totalToday > 0;
+    var parts = [];
+    if (mc.due > 0) parts.push("复习 " + mc.due + " 个");
+    if (mc.newRemaining > 0) parts.push("新词 " + mc.newRemaining + " 个");
+    var btnLabel = hasTask ? "开始今日学习（" + parts.join(" + ") + "）" : "自由复习（" + Math.min(20, mc.seen || 20) + " 词）";
+    var limitNote = dl === 0
+      ? "每日学习量是 0：今天只复习到期的单词，不学新词。想学新词就把数字调大。"
+      : "每日学习量 " + dl + " 个新词：今天已学 " + mc.newDone + " 个，还可学 " + mc.newRemaining + " 个新词；同时有 " + mc.due + " 个到期复习词会一起排进今日队列。";
+    return pageHead("MEMORIZE", "墨墨背词", "卡片正面只有一个单词，点开后才有完整形式和中文。每天新词 + 到期复习，按艾宾浩斯遗忘曲线安排。") +
       '<div class="panel">' +
         '<div class="panel-label">学习范围（当前：' + esc(D.scopeLabel(scope)) + "，共 " + mc.total + " 词）</div>" + scopePills() +
         '<div class="memo-overview">' +
-          '<div class="mo-item"><b>' + mc.due + "</b><span>待复习</span></div>" +
+          '<div class="mo-item"><b>' + mc.due + "</b><span>到期复习</span></div>" +
           '<div class="mo-item"><b>' + mc.newRemaining + "</b><span>今日剩余新词</span></div>" +
           '<div class="mo-item"><b>' + mc.seen + "</b><span>已学 / " + mc.total + "</span></div>" +
           '<div class="mo-item"><b>' + mc.mastered + "</b><span>已掌握</span></div>" +
         "</div>" +
-        '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>" + limitNote + "</b>每轮最多抽 " + sess + " 个词；整本词库共 " + D.words.length + " 词，背完一组点「再来一组」继续。</div></div>" +
-        '<div class="setting-row"><label>每日新词上限</label><select data-setting="dailyNew">' + dailyNewOptions(dn) + "</select></div>" +
-        '<div class="setting-row"><label>每轮背词数量</label><select data-setting="sessionSize">' +
-          [10, 20, 30, 50].map(function (n) { return '<option value="' + n + '" ' + (sess === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") +
-        "</select></div>" +
-        '<button class="btn btn-primary btn-lg btn-block" data-action="start-memo">' + (hasTask ? "开始背词（本轮 " + btnN + " 词）" : "自由复习（" + Math.min(sess, mc.seen || sess) + " 词）") + "</button>" +
+        '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>" + limitNote + "</b>整本词库共 " + D.words.length + " 词；「开始今日学习」会把到期复习和新词合并成一份今日计划。</div></div>" +
+        '<div class="setting-row"><label>每日学习量（可自己输入）</label>' + dailyLearnInput() + "</div>" +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="start-memo">' + btnLabel + "</button>" +
         '<p class="hint-line">键盘：空格翻面 · 1 不认识 · 2 模糊 · 3 认识 · L 听发音</p>' +
       "</div>" +
-      '<div class="info-strip">' + icon("spark", 18) + "<div><b>为什么不是全部 " + D.words.length + " 词？</b>每日新词上限（默认 20）控制今天最多学几个新词，避免贪多；每轮最多抽 " + sess + " 个。想多学就把「每日新词上限」调到 30 / 40 / 不限，想每组多背点就调「每轮背词数量」。</div></div>";
+      '<div class="info-strip">' + icon("spark", 18) + "<div><b>艾宾浩斯遗忘曲线复习节奏：</b>" + ebbStepsHTML() + "每个新词答「认识」后，先 5 分钟、30 分钟、12 小时各复习一次，再按 1 / 2 / 4 / 7 / 15 / 30 天间隔复习；答「模糊」退回上一档，答「不认识」从 5 分钟档重新来并排到队尾。到期的词每次打开都会自动进入今日队列；如果 5 分钟 / 30 分钟这种短间隔在本次没到点，下次打开会出现在「到期复习」里。</div></div>" +
+      '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>每日学习量：</b>在右边输入框里直接填数字（0–500），点一下别处或按回车就保存。填 20 就是每天学 20 个新词；填 0 就是今天只复习旧词、不学新词。</div></div>";
   }
   function renderMemoSession() {
     var m = App.memo;
@@ -429,6 +434,18 @@
     else { AM.playWord(id); }
     render();
   }
+  function injectDueIntoSession(m) {
+    var now = Date.now();
+    var pending = {};
+    for (var j = m.idx; j < m.queue.length; j++) pending[m.queue[j]] = true;
+    var pool = D.getScopeWords(m.scope);
+    var extras = pool.filter(function (w) {
+      var p = D.getProg(w.id);
+      return p && p.seen && p.due <= now && !pending[w.id];
+    }).sort(function (a, b) { return D.getProg(a.id).due - D.getProg(b.id).due; });
+    extras.forEach(function (w) { m.queue.push(w.id); });
+    return extras.length;
+  }
   function rateMemo(rating) {
     var m = App.memo; if (!m || m.done || !m.flipped) return;
     var id = m.queue[m.idx];
@@ -440,6 +457,9 @@
     }
     m.idx++;
     m.flipped = false;
+    // 艾宾浩斯短间隔（5 分钟 / 30 分钟 / 12 小时）到期的词，本次还在学就自动排回队尾
+    var added = injectDueIntoSession(m);
+    if (added > 0) toast(added + " 个词到复习时间了，已排回本组队尾");
     if (m.idx >= m.queue.length) m.done = true;
     render();
   }
@@ -448,22 +468,26 @@
     var total = r.know + r.fuzzy + r.unknown;
     var mScope = App.memo.scope || "all";
     var rest = D.memoCounts(mScope);
-    var dnNow = S.settings.dailyNew || 20;
+    var dlNow = D.dailyLearn();
     var endNote = "";
-    if (dnNow < 999 && rest.newRemaining === 0 && rest.fresh > 0) {
-      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今天的 " + dnNow + " 个新词额度已学完</b>，还有 " + rest.fresh + " 个新词留到明天。想现在继续，就回背词页把「每日新词上限」改成 30 / 40 / 不限，然后点「开始背词」。</div></div>";
-    } else if (rest.due + rest.newRemaining > 0) {
-      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>还有得学：</b>待复习 " + rest.due + " 个 · 今日剩余新词 " + rest.newRemaining + " 个。点「再来一组」继续。</div></div>";
+    if (rest.due + rest.newRemaining > 0) {
+      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>还有任务没完成：</b>到期复习 " + rest.due + " 个 · 今日剩余新词 " + rest.newRemaining + " 个。点「再来一组」继续。</div></div>";
+    } else if (rest.fresh > 0 && dlNow === 0) {
+      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今日学习量为 0：</b>只做了复习，没有学新词。想学新词就回背词页把「每日学习量」调大。</div></div>";
+    } else if (rest.fresh > 0) {
+      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今天的 " + dlNow + " 个新词已学完</b>，还有 " + rest.fresh + " 个新词留到明天。稍后会有单词到艾宾浩斯复习时间（5 分钟 / 30 分钟 / 12 小时），到时回来点「开始今日学习」复习；想现在继续学新词，回背词页把「每日学习量」调大即可。</div></div>";
+    } else {
+      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>整本词库的新词都学过了！</b>之后每天按艾宾浩斯曲线回来复习到期单词即可。</div></div>";
     }
     return '<div class="result-wrap">' +
       '<div class="result-badge good">' + icon("spark", 30) + "</div>" +
-      "<h2>这一组完成了</h2>" +
+      "<h2>今日学习完成</h2>" +
       '<div class="memo-summary-nums">' +
         "<div><b>" + r.know + "</b><span>认识</span></div>" +
         "<div><b>" + r.fuzzy + "</b><span>模糊</span></div>" +
         "<div><b>" + r.unknown + "</b><span>不认识</span></div>" +
       "</div>" +
-      '<p class="result-note">共复习 ' + total + " 次。不认识的词已排到队尾重来一遍，之后会更快再见到它们。</p>" +
+      '<p class="result-note">共复习 ' + total + " 次。不认识的词已排到队尾重来一遍；之后按艾宾浩斯曲线 5分钟 → 30分钟 → 12小时 → 1天 → 2天 → 4天 → 7天 → 15天 → 30天 到期复习。</p>" +
       endNote +
       '<div class="result-actions">' +
         '<button class="btn btn-primary btn-lg" data-action="memo-again">再来一组</button>' +
@@ -1050,7 +1074,7 @@
     }).join("");
     var units = D.units.map(function (u) {
       var seen = 0, mastered = 0;
-      u.words.forEach(function (w) { var p = S.vocab[w.id]; if (p && p.seen) { seen++; if (p.box >= 4) mastered++; } });
+      u.words.forEach(function (w) { var p = S.vocab[w.id]; if (p && p.seen) { seen++; if (D.isMastered(p)) mastered++; } });
       return '<div class="stat-unit-row" style="--uc:' + unitColors(u.unit) + '">' +
         '<span class="sur-name">' + u.name + '</span><div class="sur-bar">' + bar(pctOf(seen, u.count), "bar-thin") + '</div><span class="sur-num">' + seen + " / " + u.count + "</span></div>";
     }).join("");
@@ -1076,8 +1100,7 @@
       '<div class="panel"><div class="panel-label">语法 13 章最佳成绩</div><div class="stat-g-list">' + gRows + "</div></div>" +
       exams +
       '<div class="panel"><div class="panel-label">学习设置</div>' +
-        '<div class="setting-row"><label>每日新词上限</label><select data-setting="dailyNew">' + dailyNewOptions(S.settings.dailyNew) + "</select></div>" +
-        '<div class="setting-row"><label>每轮背词数量</label><select data-setting="sessionSize">' + [10, 20, 30, 50].map(function (n) { return '<option value="' + n + '" ' + (S.settings.sessionSize === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") + "</select></div>" +
+        '<div class="setting-row"><label>每日学习量（新词，可自己输入 0–500）</label>' + dailyLearnInput() + "</div>" +
         '<div class="setting-row"><label>听写默认题量</label><select data-setting="practiceCount">' + [10, 20, 30].map(function (n) { return '<option value="' + n + '" ' + (S.settings.practiceCount === n ? "selected" : "") + ">" + n + " 题</option>"; }).join("") + "</select></div>" +
         '<div class="setting-row"><label>默认语速</label><select data-setting="rate">' +
           '<option value="0.8" ' + (S.settings.rate == 0.8 ? "selected" : "") + ">0.8× 慢速</option>" +
@@ -1123,10 +1146,7 @@
       try {
         var obj = JSON.parse(String(reader.result));
         if (!obj || obj.v !== 1) throw new Error("bad");
-        obj.settings = Object.assign({ dailyNew: 20, sessionSize: 20, practiceCount: 10, examCount: 20, scope: "all", mode: "listen-de", rate: 0.9 }, obj.settings || {});
-        obj.vocab = obj.vocab || {}; obj.wrongVocab = obj.wrongVocab || {}; obj.wrongGrammar = obj.wrongGrammar || {};
-        obj.grammar = obj.grammar || {}; obj.daily = obj.daily || {}; obj.exams = obj.exams || [];
-        D.state = obj; S = D.state; D.save();
+        D.state = D.normalizeState(obj); S = D.state; D.save();
         AM.setRate(Number(S.settings.rate) || 0.9);
         App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null;
         clearExamTimer();
@@ -1289,6 +1309,17 @@
     var key = t.getAttribute("data-setting");
     if (!key) return;
     var v = t.value;
+    if (key === "dailyLearn") {
+      var n = parseInt(v, 10);
+      if (!isFinite(n)) n = D.dailyLearn();
+      n = Math.max(0, Math.min(500, n));
+      S.settings.dailyLearn = n;
+      S.settings.dailyNew = n;
+      D.save();
+      toast("每日学习量已保存：" + n + " 个新词 / 天");
+      render();
+      return;
+    }
     if (key === "dailyNew" || key === "sessionSize" || key === "practiceCount" || key === "examCount") v = Number(v);
     if (key === "rate") { v = Number(v); AM.setRate(v); }
     S.settings[key] = v;
