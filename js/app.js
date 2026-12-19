@@ -265,12 +265,13 @@
     var todayChecked = !!(S.checkins && S.checkins[D.todayKey()]);
     var todayDone = D.isDayDone("all");
     var todayActionsHTML;
-    if (allMc.due + allMc.newRemaining > 0) {
+    if (todayDone) {
+      todayActionsHTML = todayChecked
+        ? '<span class="checked-chip">' + icon("check", 15) + " 今日已打卡</span>" +
+          '<button class="btn btn-secondary" data-action="start-free-review">' + icon("shuffle", 16) + " 自由复习（可选）</button>"
+        : '<button class="btn btn-checkin" data-action="check-in" data-scope="all">' + icon("spark", 16) + " 打卡</button>";
+    } else if (allMc.due + allMc.newRemaining > 0) {
       todayActionsHTML = '<button class="btn btn-primary" data-action="start-memo">开始今日学习</button>';
-    } else if (todayDone && !todayChecked) {
-      todayActionsHTML = '<button class="btn btn-checkin" data-action="check-in" data-scope="all">' + icon("spark", 16) + " 打卡</button>";
-    } else if (todayChecked) {
-      todayActionsHTML = '<span class="checked-chip">' + icon("check", 15) + " 今日已打卡</span>";
     } else {
       todayActionsHTML = '<button class="btn btn-primary" data-action="start-memo">自由复习</button>';
     }
@@ -381,6 +382,18 @@
     App.memo = { scope: scope, queue: q.ids.slice(), idx: 0, flipped: false, results: { know: 0, fuzzy: 0, forget: 0, suspend: 0 }, free: q.free, done: false, planSet: planSet, planTotal: q.ids.length, doneSet: {} };
     goRoute("#/memorize");
   }
+  function startFreeReview() {
+    var scope = S.settings.scope || "all";
+    var pool = D.getScopeWords(scope).filter(function (w) {
+      var p = D.getProg(w.id); return p && p.seen && !p.suspended;
+    });
+    if (!pool.length) { toast("还没有学过的单词，先去学新词吧"); return; }
+    var ids = D.shuffle(pool).slice(0, Math.min(20, pool.length)).map(function (w) { return w.id; });
+    var planSet = {};
+    ids.forEach(function (id) { planSet[id] = true; });
+    App.memo = { scope: scope, queue: ids.slice(), idx: 0, flipped: false, results: { know: 0, fuzzy: 0, forget: 0, suspend: 0 }, free: true, done: false, planSet: planSet, planTotal: ids.length, doneSet: {} };
+    goRoute("#/memorize");
+  }
   function dailyLearnInput() {
     return '<span class="num-field"><input type="number" class="num-input" data-setting="dailyLearn" min="0" max="500" step="1" inputmode="numeric" value="' + D.dailyLearn() + '"><span>个 / 天</span></span>';
   }
@@ -436,10 +449,10 @@
     var doneCount = Object.keys(m.doneSet || {}).length;
     var pct = pctOf(Math.min(doneCount, m.planTotal), m.planTotal);
     var progNow = D.getProg(w.id);
-    var debtNow = (progNow && progNow.debtDay === D.todayKey() && !progNow.suspended) ? (progNow.debt || 0) : 0;
+    var debtNow = (!m.free && progNow && progNow.debtDay === D.todayKey() && !progNow.suspended) ? (progNow.debt || 0) : 0;
     return sessionTop("close-memo", pct, doneCount, m.planTotal, "", "已完成 ") +
       '<div class="memo-wrap">' +
-        (m.free ? '<div class="session-note">今日任务已完成，正在自由复习</div>' : "") +
+        (m.free ? '<div class="session-note">自由复习 · 额外练习，不改变 FSRS 计划，也不占学习量</div>' : "") +
         '<button class="memo-card ' + (m.flipped ? "is-flipped" : "") + '" data-action="flip-card" aria-label="翻面">' +
           (m.flipped
             ? '<div class="memo-back">' +
@@ -472,17 +485,26 @@
   function rateMemo(rating) {
     var m = App.memo; if (!m || m.done || !m.flipped) return;
     var id = m.queue[m.idx];
-    var res = D.rateWord(id, rating);
+    var res;
+    if (m.free) {
+      // 自由复习：只做额外练习，不改 FSRS、不改欠账、不占学习量
+      D.recordDaily(rating === "know" || rating === "suspend");
+      res = { completed: (rating === "know" || rating === "suspend"), debt: 0 };
+    } else {
+      res = D.rateWord(id, rating);
+    }
     m.results[rating] = (m.results[rating] || 0) + 1;
     if (res.completed) {
       // 欠账清零（认识 / 熟知）才推进进度，同一个词只算一次
       if (m.planSet[id] && !m.doneSet[id]) m.doneSet[id] = true;
     } else {
-      // 还有欠账：进度不加，排到队尾再背；长期间隔已由今天第一次反馈通过 FSRS 定好，后续不再改
+      // 还有欠账：进度不加，排到队尾再背
       var pending = {};
       for (var j = m.idx + 1; j < m.queue.length; j++) pending[m.queue[j]] = true;
       if (!pending[id]) m.queue.push(id);
-      if (rating === "know") toast("还欠 " + res.debt + " 次「认识」才能完成，已排到队尾");
+      if (m.free) {
+        if (rating !== "know") toast("已排到队尾再练一次");
+      } else if (rating === "know") toast("还欠 " + res.debt + " 次「认识」才能完成，已排到队尾");
       else if (rating === "fuzzy") toast("模糊：欠 1 次「认识」，已排到队尾");
       else if (rating === "forget") toast("忘记：欠 2 次「认识」，已排到队尾");
     }
@@ -502,45 +524,76 @@
     });
   }
   function renderMemoSummary() {
-    var r = App.memo.results;
+    var m = App.memo;
+    var r = m.results;
     var total = (r.know || 0) + (r.fuzzy || 0) + (r.forget || 0) + (r.suspend || 0);
-    var mScope = App.memo.scope || "all";
+    var mScope = m.scope || "all";
     var rest = D.memoCounts(mScope);
-    var dlNow = D.dailyLearn();
-    var mDone = D.isDayDone(mScope);
     var todayChecked = !!(S.checkins && S.checkins[D.todayKey()]);
-    var checkinHTML = "";
-    if (mDone) {
-      checkinHTML = todayChecked
-        ? '<div class="checkin-done">' + icon("check", 18) + ' 今日已打卡 · <a href="#/calendar">查看打卡日历</a></div>'
-        : '<div class="checkin-wrap"><button class="btn btn-checkin btn-lg" data-action="check-in" data-scope="' + esc(mScope) + '">' + icon("spark", 18) + ' 打卡（叮～）</button><span>今天的任务已经背完，打个卡吧</span></div>';
-    }
-    var endNote = "";
-    if (rest.due + rest.newRemaining > 0) {
-      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>还有任务没完成：</b>到期复习 " + rest.due + " 个 · 今日可学新词 " + rest.newRemaining + " 个。点「再来一组」继续。</div></div>";
-    } else if (rest.fresh > 0 && dlNow === 0) {
-      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今日学习量为 0：</b>只做了复习，没有学新词。想学新词就回背词页把「每日学习量」调大。</div></div>";
-    } else if (rest.fresh > 0) {
-      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今天的每日学习量 " + dlNow + " 已完成</b>：到期复习已清 + 今天学了 " + rest.newDone + " 个新词。还有 " + rest.fresh + " 个新词留到明天；想现在继续，回背词页把「每日学习量」调大即可。之后按 FSRS 动态算出的日期回来复习。</div></div>";
-    } else {
-      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>整本词库的新词都学过了！</b>之后每天按 FSRS 动态安排的到期复习即可。</div></div>";
-    }
-    return '<div class="result-wrap">' +
-      '<div class="result-badge good">' + icon("spark", 30) + "</div>" +
-      "<h2>今日学习完成</h2>" +
-      '<div class="memo-summary-nums four">' +
+    var nums = '<div class="memo-summary-nums four">' +
         "<div><b>" + (r.know || 0) + "</b><span>认识</span></div>" +
         "<div><b>" + (r.fuzzy || 0) + "</b><span>模糊</span></div>" +
         "<div><b>" + (r.forget || 0) + "</b><span>忘记</span></div>" +
         "<div><b>" + (r.suspend || 0) + "</b><span>熟知</span></div>" +
-      "</div>" +
-      '<p class="result-note">共作答 ' + total + " 次。按墨墨规则：当天第一次反馈（认识→Good / 模糊→Hard / 忘记→Again）由 FSRS 决定长期间隔；同一天的重复只影响当天出现，不改长期间隔。欠账规则：忘记欠 2 次认识、模糊欠 1 次认识，还清才计入进度。</p>" +
-      endNote + checkinHTML +
-      '<div class="result-actions">' +
-        '<button class="btn btn-primary btn-lg" data-action="memo-again">再来一组</button>' +
-        '<a class="btn btn-secondary btn-lg" href="#/practice">去听写</a>' +
+      "</div>";
+    if (m.free) {
+      return '<div class="result-wrap">' +
+        '<div class="result-badge good">' + icon("spark", 30) + "</div>" +
+        "<h2>自由复习完成</h2>" +
+        nums +
+        '<p class="result-note">自由复习只是额外练习，不改变 FSRS 的记忆规划，也不影响今天的学习量。</p>' +
+        '<div class="result-actions">' +
+          '<button class="btn btn-primary btn-lg" data-action="start-free-review">再来一组</button>' +
+          '<a class="btn btn-secondary btn-lg" href="#/calendar">打卡日历</a>' +
+          '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>' +
+        "</div></div>";
+    }
+    var mDone = D.isDayDone(mScope);
+    var checkinCard = "";
+    var actions = "";
+    var endNote = "";
+    if (mDone) {
+      checkinCard = '<div class="checkin-card ' + (todayChecked ? "done" : "") + '">' +
+        '<div class="checkin-ic">' + icon("check", 26) + "</div>" +
+        '<div class="checkin-copy"><b>' + (todayChecked ? "今日已打卡" : "今天的任务全部背完了！") + "</b><span>" +
+          (todayChecked ? "打卡日历里已点亮 · 每天凌晨 4 点刷新学习日" : "点一下打卡，响一声“叮”，今天会点亮在打卡日历上") +
+        "</span></div>" +
+        (todayChecked
+          ? '<a class="btn btn-secondary btn-lg" href="#/calendar">查看打卡日历</a>'
+          : '<button class="btn btn-checkin btn-lg" data-action="check-in" data-scope="' + esc(mScope) + '">' + icon("spark", 18) + " 打卡（叮～）</button>") +
+        "</div>";
+      if (todayChecked) {
+        actions = '<div class="result-actions">' +
+          '<button class="btn btn-primary btn-lg" data-action="start-free-review">' + icon("shuffle", 18) + " 自由复习（可选）</button>" +
+          '<a class="btn btn-secondary btn-lg" href="#/practice">去听写</a>' +
+          '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>' +
+          "</div>" +
+          '<p class="hint-line">想多练再去自由复习，不想练直接回首页；自由复习不改变 FSRS 计划，也不占学习量。</p>';
+      } else {
+        actions = '<div class="result-actions">' +
+          '<a class="btn btn-secondary btn-lg" href="#/calendar">打卡日历</a>' +
+          '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>' +
+          "</div>" +
+          '<p class="hint-line">先点上面的「打卡」；打卡之后才会出现「自由复习（可选）」，乐意复习再去。</p>';
+      }
+      if (rest.due > 0) {
+        endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今日计划已完成。</b>另有 " + rest.due + " 个词刚到复习时间，不影响今天打卡；想多练可在打卡后点「自由复习」。</div></div>";
+      }
+    } else {
+      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今天还没背完：</b>到期复习 " + rest.due + " 个 · 还可学新词 " + rest.newRemaining + " 个。点「继续今日任务」接着背。</div></div>";
+      actions = '<div class="result-actions">' +
+        '<button class="btn btn-primary btn-lg" data-action="memo-again">继续今日任务</button>' +
         '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>' +
-      "</div></div>";
+        "</div>";
+    }
+    return '<div class="result-wrap">' +
+      '<div class="result-badge good">' + icon("spark", 30) + "</div>" +
+      "<h2>" + (mDone ? "今日任务完成！" : "这一组完成了") + "</h2>" +
+      (mDone ? '<div class="result-score-line"><b>' + rest.doneToday + '</b><span>词已完成（每日学习量 ' + rest.dailyLearn + '）</span></div>' : "") +
+      nums +
+      '<p class="result-note">共作答 ' + total + " 次。按墨墨规则：当天第一次反馈（认识→Good / 模糊→Hard / 忘记→Again）由 FSRS 决定长期间隔；同一天的重复只影响当天出现，不改长期间隔。欠账规则：忘记欠 2 次认识、模糊欠 1 次认识，还清才计入进度。</p>" +
+      endNote + checkinCard + actions +
+      "</div>";
   }
 
   /* ---------------- 听写练习 ---------------- */
@@ -1302,6 +1355,7 @@
       case "rate-word": if (val === "suspend") requestSuspend(); else rateMemo(val); return;
       case "close-memo": App.memo = null; render(); return;
       case "memo-again": App.memo = null; startMemo(); return;
+      case "start-free-review": startFreeReview(); return;
 
       case "start-practice": startPracticeSession({ mode: S.settings.mode || "listen-de", count: S.settings.practiceCount || 10, scope: S.settings.scope || "all" }); return;
       case "start-practice-wrong": startPracticeWrong(); return;

@@ -502,6 +502,7 @@
   // 今日计划是否完成（到期复习清零 + 新词额度用完/无新词）
   NS.isDayDone = function (scope) {
     var mc = NS.memoCounts(scope);
+    if (mc.dailyLearn > 0 && mc.doneToday >= mc.dailyLearn) return true; // 今天学习量已做满
     return mc.due === 0 && mc.newRemaining === 0 && (mc.doneToday > 0 || mc.fresh === 0 || mc.dailyLearn === 0 || !!NS.state.checkins[NS.todayKey()]);
   };
   NS.pickModeForWord = function (w, mode) {

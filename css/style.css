@@ -776,3 +776,23 @@ a { color: var(--blue); }
   .cal-day { font-size: 11px; border-radius: 7px; }
   .cal-month-head b { font-size: 13.5px; }
 }
+
+/* ---------- 打卡页面（结算页） ---------- */
+.checkin-card {
+  display: flex; align-items: center; gap: 16px; text-align: left; background: #fff;
+  border: 1.5px solid #ffe0a8; border-radius: 22px; padding: 18px 20px; margin: 18px 0 4px;
+  box-shadow: 0 8px 30px rgba(255,176,32,.12); flex-wrap: wrap;
+}
+.checkin-card.done { border-color: #c9ecaa; background: #f7fef2; box-shadow: none; }
+.checkin-ic {
+  width: 54px; height: 54px; border-radius: 18px; background: #fff3e0; color: #d97706;
+  display: grid; place-items: center; flex: none;
+}
+.checkin-card.done .checkin-ic { background: var(--green-soft); color: var(--green-ink); }
+.checkin-copy { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 3px; }
+.checkin-copy b { font-size: 17px; letter-spacing: -.01em; }
+.checkin-copy span { font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+@media (max-width: 560px) {
+  .checkin-card { padding: 16px; }
+  .checkin-card .btn { width: 100%; }
+}
