@@ -389,6 +389,30 @@
       .replace(/\s+/g, "")   // 空格不敏感：der Mann 和 derMann 都算对
       .trim();
   }
+  // 空格智能判定：允许少空格/多空格在词与词之间、标点旁，但不允许把同一个单词从中间拆开
+  function tokensOf(s) {
+    return String(s == null ? "" : s).split(/\s+/).map(foldDe).filter(Boolean);
+  }
+  function spacesOk(expected, input) {
+    var e = tokensOf(expected), u = tokensOf(input);
+    if (!e.length || !u.length) return false;
+    var reach = [0];
+    for (var ti = 0; ti < u.length; ti++) {
+      var ut = u[ti], next = [];
+      for (var ri = 0; ri < reach.length; ri++) {
+        var pos = reach[ri], acc = "";
+        for (var k = pos; k < e.length; k++) {
+          acc += e[k];
+          if (acc === ut) next.push(k + 1);
+          if (acc.length >= ut.length) break;
+        }
+      }
+      if (!next.length) return false;
+      reach = next.filter(function (v, i, a) { return a.indexOf(v) === i; });
+    }
+    return reach.indexOf(e.length) >= 0;
+  }
+  NS.spacesOk = spacesOk;
   function normZh(s) {
     return String(s == null ? "" : s).toLowerCase()
       .replace(/[\s，,。.！!？?；;：:、（）()“”"'‘’…\-–—~～\/]/g, "").trim();
@@ -424,9 +448,13 @@
       var altPr = pr.replace(/-\u0308/g, "¨-");
       if (altPr !== pr) candidates.push({ text: word.answer + ", " + altPr, kind: "plural" });
     }
-    var i;
+    var i, spaceFail = null;
     for (i = 0; i < candidates.length; i++) {
       if (foldDe(candidates[i].text) === u) {
+        if (!spacesOk(candidates[i].text, input)) {
+          spaceFail = candidates[i].text;
+          continue;
+        }
         var note = "";
         if (candidates[i].kind === "alt") {
           if (word.kind === "noun") note = "拼写对了！完整形式要带冠词：" + word.answer;
@@ -436,6 +464,9 @@
         }
         return { ok: true, matched: candidates[i], note: note };
       }
+    }
+    if (spaceFail) {
+      return { ok: false, near: true, note: "空格位置不对：单词中间不要加空格，正确写法是「" + spaceFail + "」" };
     }
     // 近似拼写判断
     var best = 999, bestText = word.answer;

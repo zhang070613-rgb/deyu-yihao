@@ -687,15 +687,11 @@
   }
   function renderPracticeSetup() {
     var mode = S.settings.mode || "listen-de";
-    var cnt = S.settings.practiceCount || 10;
+    var cnt = parseInt(S.settings.practiceCount, 10);
+    if (!isFinite(cnt) || cnt < 1) cnt = 10;
     var wrongN = Object.keys(S.wrongVocab).length;
     var pd = D.practiceToday();
     var practiceChecked = D.isPracticeChecked();
-    var remain = pd.remaining;
-    var sessionCount = remain > 0 ? Math.min(cnt, remain) : cnt;
-    var startLabel = remain > 0
-      ? "开始默写（本轮 " + sessionCount + " 题，今日还差 " + remain + " 题）"
-      : (pd.done > 0 ? "再练一组（" + sessionCount + " 题，可选）" : "开始默写（本轮 " + sessionCount + " 题）");
     var cards = Object.keys(MODES).map(function (k) {
       var m = MODES[k];
       return '<button class="mode-card ' + (mode === k ? "on" : "") + '" data-action="set-practice-mode" data-val="' + k + '">' +
@@ -704,16 +700,29 @@
         '<span class="mode-radio">' + (mode === k ? icon("check", 14) : "") + "</span>" +
       "</button>";
     }).join("");
-    return pageHead("DICTATION", "听写 · 默写", "听音默写 / 看中文默写：选单元、定每日题量、看今日进度，做完可以打卡。") +
+    return pageHead("DICTATION", "听写 · 默写", "先选你要默写的单元 → 再自定义本轮题数 → 开始默写。错题规则和墨墨背词一样：写错要写对两次才算过。") +
       practiceTodayPanel(pd, practiceChecked) +
+      '<div class="panel">' +
+        '<div class="panel-label">① 选择你要默写的单元</div>' + scopePills() +
+        '<div class="panel-label" style="margin-top:22px">② 自定义你要默写的题数</div>' +
+        '<div class="setting-row" style="border-top:0;padding-top:4px"><label>本轮默写题数（自己输入）</label><span class="num-field"><input type="number" class="num-input" data-setting="practiceCount" min="1" max="500" step="1" inputmode="numeric" value="' + cnt + '"><span>题</span></span></div>' +
+      "</div>" +
+      '<div class="panel-label" style="margin:0 0 10px">③ 选择题型</div>' +
       '<div class="mode-grid">' + cards + "</div>" +
       '<div class="panel">' +
-        '<div class="panel-label">练习范围（当前：' + esc(D.scopeLabel(S.settings.scope || "all")) + "）</div>" + scopePills() +
-        '<div class="panel-label">本轮题量（今日剩余 ' + remain + ' 题）</div>' + countPills("set-practice-count", [10, 20, 30, 50], cnt) +
-        '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice">' + startLabel + "</button>" +
+        '<div class="memo-limit-note" style="margin-bottom:14px">' + icon("cards", 16) + "<div><b>错题规则（和墨墨背词一致）：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；这个词会排到队尾，必须再写对 2 次才抵消、进度条才 +1；再错再加 2 次。写对 2 次后才算完成 1 题。今日默写进度达到上方目标后可以打卡。</div></div>" +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice">开始默写（本轮 ' + cnt + " 题）</button>" +
         (wrongN ? '<button class="btn btn-secondary btn-block" data-action="start-practice-wrong">只练错题（' + wrongN + " 个）</button>" : "") +
       "</div>" +
-      '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点、空格都不敏感（<b>der Mann 写成 derMann 也算对</b>）；ä/ö/ü/ß 可以写成 ae/oe/ue/ss，也能按 Alt+A/O/U/S；复数两点 <b>-̈</b> 按 Alt+2；名词带冠词更完整，只写单词也算对并提醒补冠词。</div></div>";
+      '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点、<b>词与词之间的空格</b>都不敏感（<b>derMann = der Mann</b>，<b>GutenTag = Guten Tag</b>）；但把空格插进单词中间（如 <b>Gu ten</b>、<b>de r Mann</b>）会判错并提示空格位置不对。ä/ö/ü/ß 可写 ae/oe/ue/ss，或按 Alt+A/O/U/S；复数两点 <b>-̈</b> 按 Alt+2。</div></div>";
+  }
+  function practiceKey(q) { return q.wordId + "|" + q.mode; }
+  function requeuePractice(st, q) {
+    var key = practiceKey(q);
+    for (var j = st.idx + 1; j < st.qs.length; j++) {
+      if (practiceKey(st.qs[j]) === key) return;
+    }
+    st.qs.push({ wordId: q.wordId, mode: q.mode });
   }
   function startPracticeSession(cfg) {
     // cfg: {mode, count, ids, wrongOnly}
@@ -721,7 +730,12 @@
     var qs = D.buildPracticeQuestions(ids, cfg.mode, cfg.count || 10);
     if (!qs.length) { toast("这个范围暂时没有适合这种题型的词"); return; }
     App.lastPractice = { mode: cfg.mode, count: cfg.count || 10, ids: ids, wrongOnly: !!cfg.wrongOnly };
-    App.practice = { qs: qs, idx: 0, input: "", checked: null, correct: 0, wrongList: [], wrongOnly: !!cfg.wrongOnly, startTime: Date.now(), hint: false, playedIdx: -1, done: false };
+    App.practice = {
+      qs: qs.slice(), idx: 0, input: "", checked: null, correct: 0, attempts: 0,
+      wrongList: [], wrongOnly: !!cfg.wrongOnly, startTime: Date.now(), hint: false,
+      playedIdx: -1, done: false, planTotal: qs.length, doneSet: {}, debt: {},
+      attempted: {}, wrongSeen: {}
+    };
     goRoute("#/practice");
   }
   function startPracticeWrong() {
@@ -737,7 +751,8 @@
     if (!w) { st.done = true; return renderPracticeSummary(); }
     var meta = MODES[q.mode];
     var isZhInput = q.mode === "listen-zh";
-    var pct = pctOf(st.idx, st.qs.length);
+    var doneCount = Object.keys(st.doneSet || {}).length;
+    var pct = pctOf(Math.min(doneCount, st.planTotal), st.planTotal);
     var prompt;
     if (q.mode === "zh-de") {
       prompt = '<div class="prompt-zh">' + esc(w.zh) + '</div><div class="prompt-hint">写出德语 · 名词请带冠词</div>';
@@ -786,12 +801,15 @@
           '<div class="fb-row"><span>正确答案</span><b class="fb-answer">' + esc(mainAnswer) + "</b></div>" +
           '<div class="fb-row"><span>释义 / 形式</span><b>' + esc(subLine) + "</b></div>" +
           (fb.note ? '<div class="fb-note">' + esc(fb.note) + "</div>" : "") +
+          (fb.ok && !fb.completed ? '<div class="fb-note">答对了！但这道题还欠 <b>' + fb.debtLeft + "</b> 次正确，已排到队尾，继续写。</div>" : "") +
+          (!fb.ok ? '<div class="fb-note">错一次欠 2 次正确，已排到队尾；这道题现在共欠 <b>' + (fb.debtLeft || 0) + "</b> 次正确。</div>" : "") +
+          (fb.ok && fb.completed && fb.repaid ? '<div class="fb-note">欠账清零，这题完成。</div>' : "") +
           '<div class="fb-note">词性：' + esc(w.pos) + (w.gender ? " · " + esc(w.gender) : "") + (w.article ? " · 冠词 " + esc(w.article) : "") + "</div>" +
         "</div>" +
         '<div class="quiz-actions"><button class="btn btn-primary btn-lg btn-block" data-action="next-practice">' + (st.idx + 1 >= st.qs.length ? "查看结果" : "下一题") + " " + icon("arrow", 18) + "</button></div>";
     }
     var pdNow = D.practiceToday();
-    return sessionTop("close-practice", pct, st.idx + 1, st.qs.length, '<button class="icon-btn" data-action="toggle-rate" title="语速">' + (AM.getRate() < 0.88 ? "0.8×" : "1×") + "</button>") +
+    return sessionTop("close-practice", pct, doneCount, st.planTotal, '<button class="icon-btn" data-action="toggle-rate" title="语速">' + (AM.getRate() < 0.88 ? "0.8×" : "1×") + "</button>", "已完成 ") +
       '<div class="quiz-wrap">' +
         '<div class="quiz-card">' +
           '<div class="quiz-kicker"><span class="chip chip-' + meta.color + '">' + meta.label + '</span><span class="quiz-unit">' + esc(w.unitName) + " · 今日 " + pdNow.done + "/" + pdNow.target + "</span></div>" +
@@ -806,26 +824,54 @@
     var q = st.qs[st.idx]; var w = D.byId[q.wordId];
     var res = q.mode === "listen-zh" ? D.gradeZh(w, st.input) : D.gradeGerman(w, st.input);
     if (res.empty) { toast("先写点什么吧"); return; }
-    st.checked = { ok: !!res.ok, note: res.note || "", your: st.input };
-    if (res.ok) {
-      st.correct++;
+    var key = practiceKey(q);
+    var wasAttempted = !!st.attempted[key];
+    st.attempted[key] = true;
+    st.attempts = (st.attempts || 0) + 1;
+    var ok = !!res.ok, completed = false, debtLeft = 0, firstTry = false, repaid = false;
+    if (ok) {
       if (st.wrongOnly) D.removeWrongVocab(w.id);
+      if ((st.debt[key] || 0) > 0) {
+        st.debt[key] -= 1;
+        debtLeft = st.debt[key];
+        repaid = true;
+        if (debtLeft === 0) completed = true;
+      } else {
+        completed = true;
+      }
+      if (completed) {
+        if (!st.doneSet[key]) {
+          st.doneSet[key] = true;
+          if (!wasAttempted) { st.correct++; firstTry = true; }
+          D.recordPractice(firstTry);
+        }
+      } else {
+        requeuePractice(st, q);
+      }
     } else {
+      st.debt[key] = (st.debt[key] || 0) + 2;
+      debtLeft = st.debt[key];
       D.addWrongVocab(w.id, q.mode);
-      st.wrongList.push({ wordId: w.id, mode: q.mode, your: st.input, skipped: false });
+      if (!st.wrongSeen[key]) { st.wrongSeen[key] = true; st.wrongList.push({ wordId: w.id, mode: q.mode, your: st.input, skipped: false }); }
+      requeuePractice(st, q);
     }
-    D.recordDaily(!!res.ok);
-    D.recordPractice(!!res.ok);
+    st.checked = { ok: ok, note: res.note || "", your: st.input, completed: completed, debtLeft: debtLeft, repaid: repaid };
+    D.recordDaily(ok);
     render();
   }
   function skipPractice() {
     var st = App.practice; if (!st || st.checked || st.done) return;
     var q = st.qs[st.idx]; var w = D.byId[q.wordId];
-    st.checked = { ok: false, note: "先记住完整形式，待会儿还会再考你。", your: "", skipped: true };
+    var key = practiceKey(q);
+    st.attempted[key] = true;
+    st.attempts = (st.attempts || 0) + 1;
+    st.debt[key] = (st.debt[key] || 0) + 2;
+    var debtLeft = st.debt[key];
     D.addWrongVocab(w.id, q.mode);
-    st.wrongList.push({ wordId: w.id, mode: q.mode, your: "", skipped: true });
+    if (!st.wrongSeen[key]) { st.wrongSeen[key] = true; st.wrongList.push({ wordId: w.id, mode: q.mode, your: "", skipped: true }); }
+    requeuePractice(st, q);
+    st.checked = { ok: false, skipped: true, note: "先记住完整形式，排到队尾后要写对 2 次才算完成。", your: "", completed: false, debtLeft: debtLeft };
     D.recordDaily(false);
-    D.recordPractice(false);
     render();
   }
   function nextPractice() {
@@ -836,7 +882,7 @@
   }
   function renderPracticeSummary() {
     var st = App.practice;
-    var total = st.qs.length;
+    var total = st.planTotal || st.qs.length;
     var acc = pctOf(st.correct, total);
     var sec = (Date.now() - st.startTime) / 1000;
     var wrongItems = st.wrongList.map(function (it) {
@@ -860,8 +906,8 @@
     return '<div class="result-wrap">' +
       '<div class="result-badge ' + (acc >= 80 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
       "<h2>听写完成</h2>" +
-      '<div class="result-score-line"><b>' + st.correct + "</b><span>/ " + total + " 题答对</span></div>" +
-      '<div class="result-meta">正确率 ' + acc + "% · 用时 " + D.fmtTime(sec) + " · 今日默写 " + pd.done + " / " + pd.target + " 题</div>" +
+      '<div class="result-score-line"><b>' + st.correct + "</b><span>/ " + total + " 题一次答对</span></div>" +
+      '<div class="result-meta">一次答对率 ' + acc + "% · 共作答 " + (st.attempts || total) + " 次 · 用时 " + D.fmtTime(sec) + " · 今日默写 " + pd.done + " / " + pd.target + " 题</div>" +
       (canWrong ? '<div class="review-list"><div class="review-title">这次错的（' + st.wrongList.length + "）</div>" + wrongItems + "</div>" : '<p class="result-note">全对，太强了！换一组继续。</p>') +
       todayCard +
       '<div class="result-actions">' +
@@ -1496,13 +1542,7 @@
       case "memo-again": App.memo = null; startMemo(); return;
       case "start-free-review": startFreeReview(); return;
 
-      case "start-practice": {
-        var pd0 = D.practiceToday();
-        var c0 = S.settings.practiceCount || 10;
-        var useCnt = pd0.remaining > 0 ? Math.min(c0, pd0.remaining) : c0;
-        startPracticeSession({ mode: S.settings.mode || "listen-de", count: useCnt, scope: S.settings.scope || "all" });
-        return;
-      }
+      case "start-practice": startPracticeSession({ mode: S.settings.mode || "listen-de", count: parseInt(S.settings.practiceCount, 10) || 10, scope: S.settings.scope || "all" }); return;
       case "practice-check-in": doPracticeCheckIn(); return;
       case "start-practice-wrong": startPracticeWrong(); return;
       case "close-practice": App.practice = null; render(); return;
@@ -1639,6 +1679,16 @@
       S.settings.dailyNew = n;
       D.save();
       toast("每日学习量已保存：" + n + " 个 / 天（复习 + 新词）");
+      render();
+      return;
+    }
+    if (key === "practiceCount") {
+      var n3 = parseInt(v, 10);
+      if (!isFinite(n3) || n3 < 1) n3 = 10;
+      n3 = Math.min(500, n3);
+      S.settings.practiceCount = n3;
+      D.save();
+      toast("本轮默写题数已保存：" + n3 + " 题");
       render();
       return;
     }
