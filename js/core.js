@@ -151,9 +151,11 @@
       exams: [],
       checkins: {},
       dayDone: {},
+      practiceDaily: {},
       settings: {
         dailyLearn: 20,
         dailyNew: 20,
+        dailyPractice: 20,
         practiceCount: 10,
         examCount: 20,
         scope: "all",
@@ -181,6 +183,7 @@
     out.exams = (s && s.exams) || [];
     out.checkins = (s && s.checkins) || {};
     out.dayDone = (s && s.dayDone) || {};
+    out.practiceDaily = (s && s.practiceDaily) || {};
     var st = out.settings;
     if (st.dailyLearn == null) {
       var dn = Number(st.dailyNew);
@@ -189,6 +192,9 @@
     }
     st.dailyLearn = clampLearn(st.dailyLearn);
     st.dailyNew = st.dailyLearn;
+    var dp = Number(st.dailyPractice);
+    if (!isFinite(dp) || dp < 0) dp = 20;
+    st.dailyPractice = Math.max(0, Math.min(500, Math.round(dp)));
     var boxMap = { 0: 1, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8 };
     var stageDays = [5 / 1440, 30 / 1440, 0.5, 1, 2, 4, 7, 15, 30];
     Object.keys(out.vocab).forEach(function (id) {
@@ -379,8 +385,9 @@
       .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
       .replace(/[\u0308\u00a8]/g, "")   // 单独的「两点」符号（如复数标记 -̈ 上的点）
       .replace(/[’'`´]/g, "")
-      .replace(/[.,!?;:"„“”()\[\]…\-–—]/g, " ")
-      .replace(/\s+/g, " ").trim();
+      .replace(/[.,!?;:"„“”()\[\]…\-–—]/g, "")
+      .replace(/\s+/g, "")   // 空格不敏感：der Mann 和 derMann 都算对
+      .trim();
   }
   function normZh(s) {
     return String(s == null ? "" : s).toLowerCase()
@@ -557,12 +564,42 @@
     }
     return { ids: q.map(function (w) { return w.id; }), free: free };
   };
+  // 打卡记录分两类：墨墨背词打卡(memo) / 默写听写打卡(practice)，同一天可各打一次
+  NS.isMemoChecked = function (day) {
+    var r = NS.state.checkins && NS.state.checkins[day || NS.todayKey()];
+    return !!(r && (r.memo === true || r.words != null || r.done != null || r.auto === true));
+  };
+  NS.isPracticeChecked = function (day) {
+    var r = NS.state.checkins && NS.state.checkins[day || NS.todayKey()];
+    return !!(r && r.practice === true);
+  };
+  NS.practiceToday = function () {
+    var k = NS.todayKey();
+    var pd = (NS.state.practiceDaily && NS.state.practiceDaily[k]) || { done: 0, correct: 0 };
+    var target = Number(NS.state.settings.dailyPractice);
+    if (!isFinite(target) || target < 0) target = 20;
+    target = Math.max(0, Math.min(500, Math.round(target)));
+    var done = pd.done || 0, correct = pd.correct || 0;
+    return {
+      key: k, done: done, correct: correct, target: target,
+      remaining: Math.max(0, target - done),
+      doneFlag: target > 0 ? done >= target : done > 0
+    };
+  };
+  NS.recordPractice = function (correct) {
+    var k = NS.todayKey();
+    var all = NS.state.practiceDaily || (NS.state.practiceDaily = {});
+    var pd = all[k] || (all[k] = { done: 0, correct: 0 });
+    pd.done += 1;
+    if (correct) pd.correct += 1;
+    NS.save();
+  };
   // 今日计划是否完成（到期复习清零 + 新词额度用完/无新词）
   NS.isDayDone = function (scope) {
     var mc = NS.memoCounts(scope);
     // 今天学过的不同单词数（全局，跨单元）达到每日学习量 → 今天算背完，任何单元都不能再学新词
     if (mc.dailyLearn > 0 && mc.studiedToday >= mc.dailyLearn) return true;
-    return mc.due === 0 && mc.newRemaining === 0 && (mc.doneToday > 0 || mc.fresh === 0 || mc.dailyLearn === 0 || !!NS.state.checkins[NS.todayKey()]);
+    return mc.due === 0 && mc.newRemaining === 0 && (mc.doneToday > 0 || mc.fresh === 0 || mc.dailyLearn === 0 || NS.isMemoChecked());
   };
   NS.pickModeForWord = function (w, mode) {
     if (mode === "mixed") {

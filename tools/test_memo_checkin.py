@@ -35,7 +35,7 @@ async def main():
         # 2) 墨墨背词板块里现在有：今日已打卡 + 自由复习（可选）
         await page.goto(BASE + "memorize", wait_until="networkidle")
         await page.wait_for_timeout(300)
-        print("memo setup after checkin: checked card=", await page.locator(".checkin-card.done").count(), "| free review btn=", await page.locator('[data-action="start-free-review"]').count(), "| start btn=", await page.locator('[data-action="start-memo"]').count())
+        print("memo setup after checkin: split=", await page.locator(".memo-split .btn").all_inner_texts(), "| start btn=", await page.locator('[data-action="start-memo"]').count())
         await page.screenshot(path=os.path.join(OUT, "memo_setup_checked.png"), full_page=True)
         await page.click('[data-action="start-free-review"]'); await page.wait_for_timeout(300)
         print("free review session:", await page.evaluate("App.memo.free"), "| note:", await page.locator(".session-note").inner_text())
@@ -87,7 +87,7 @@ async def main():
         await page2.goto(BASE + "memorize", wait_until="networkidle")
         await page2.wait_for_timeout(300)
         # page2 点打卡（在墨墨背词板块）→ 跳日历
-        await page2.click('.checkin-card [data-action="check-in"]'); await page2.wait_for_timeout(500)
+        await page2.click('.memo-split [data-action="check-in"]'); await page2.wait_for_timeout(500)
         print("page2 after checkin hash:", await page2.evaluate("location.hash"))
         await page.wait_for_timeout(600)
         print("page1 auto-updated via storage event -> checked-chip:", await page.locator(".checked-chip").count(), "| checkin btn:", await page.locator('.today-card [data-action="check-in"]').count())

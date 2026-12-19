@@ -803,3 +803,13 @@ a { color: var(--blue); }
   .memo-split { gap: 8px; }
   .memo-split .btn { padding: 14px 6px; font-size: 14px; }
 }
+
+/* ---------- 默写 / 听写：今日进度 ---------- */
+.practice-today-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.practice-today-row b { font-size: 30px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.practice-today-row span { color: var(--ink-2); font-size: 14px; }
+.practice-today-row .chip { font-size: 12px; margin-left: 4px; }
+.practice-today-row .pt-acc { color: var(--green-ink); font-weight: 600; margin-left: 6px; }
+.practice-today .bar { margin-bottom: 6px; }
+.practice-today .setting-row { border-top: 1px solid var(--line-2); }
+.practice-today .checkin-card { margin-top: 14px; }
