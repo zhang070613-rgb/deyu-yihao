@@ -832,3 +832,11 @@ a { color: var(--blue); }
 .exam-scope-note { display: flex; gap: 10px; align-items: flex-start; background: #f5f3ff; border: 1px solid #e2dafc; border-radius: 14px; padding: 11px 14px; font-size: 13px; color: #4c3a8a; line-height: 1.6; margin: 12px 0 4px; }
 .exam-scope-note .ic { color: #6b46d9; margin-top: 2px; }
 .exam-scope-note b { color: #3f2d7a; }
+
+/* ---------- 模拟考试：三种试卷类型 ---------- */
+.exam-type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+.type-card { align-items: flex-start; }
+.breakdown.single { grid-template-columns: 1fr; }
+@media (max-width: 760px) {
+  .exam-type-grid { grid-template-columns: 1fr; }
+}

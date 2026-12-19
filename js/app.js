@@ -958,36 +958,75 @@
   }
 
   /* ---------------- 模拟考试 ---------------- */
+  var EXAM_TYPES = {
+    vocab: { label: "词汇考察", desc: "只考词汇，不考语法", ic: "keyboard", color: "green" },
+    mixed: { label: "混合考察", desc: "50% 词汇 + 50% 语法", ic: "shuffle", color: "purple" },
+    grammar: { label: "语法考察", desc: "只考语法，不分单元，全部 13 章一起考", ic: "book", color: "blue" }
+  };
+  function examTypeOf(t) { return EXAM_TYPES[t] ? t : "mixed"; }
+  function examTypeLabel(t) { return EXAM_TYPES[examTypeOf(t)].label; }
   function renderExamSetup() {
     var cnt = S.settings.examCount || 20;
     var scope = S.settings.scope || "all";
+    var type = examTypeOf(S.settings.examType);
+    var words = D.getScopeWords(scope);
     var gIds = D.getScopeGrammar(scope);
-    var gPool = D.getScopeGrammarQuestions(scope);
-    var maxQ = D.getScopeWords(scope).length + gPool.length;
+    var gPoolScope = D.getScopeGrammarQuestions(scope);
+    var allG = D.gQuestions;
+    var maxQ = type === "vocab" ? words.length : (type === "grammar" ? allG.length : words.length + gPoolScope.length);
     var gNames = gIds.map(function (id) { var ch = D.gById[id]; return ch ? ch.no + " " + esc(ch.title) : id; }).join(" · ");
-    var scopeNote = scope === "all"
-      ? "全部单元 → 语法题来自 <b>13 章全部语法</b>（共 " + gPool.length + " 道可抽）"
-      : esc(D.scopeLabel(scope)) + " → 语法题<b>只来自本单元关联的 " + gIds.length + " 个语法点</b>（共 " + gPool.length + " 道可抽）：" + gNames;
-    return pageHead("MOCK EXAM", "模拟考试", "计时、答题卡、交卷判分，按机考流程走一遍。") +
+    var typeCards = Object.keys(EXAM_TYPES).map(function (k) {
+      var t = EXAM_TYPES[k];
+      return '<button class="mode-card type-card ' + (type === k ? "on" : "") + '" data-action="set-exam-type" data-val="' + k + '">' +
+        '<span class="mode-ic ' + t.color + '">' + icon(t.ic, 22) + "</span>" +
+        '<span class="mode-body"><b>' + t.label + "</b><span>" + t.desc + "</span></span>" +
+        '<span class="mode-radio">' + (type === k ? icon("check", 14) : "") + "</span>" +
+      "</button>";
+    }).join("");
+
+    var scopeBlock = "";
+    var mixBlock = "";
+    if (type === "grammar") {
+      scopeBlock = '<div class="exam-scope-note">' + icon("book", 16) + "<div><b>语法考察不分单元：</b>全部单元、全部 13 章一起考（共 " + allG.length + " 道语法题可抽），选哪个单元都不影响。</div></div>";
+      mixBlock = '<div class="exam-mix">' +
+        '<div class="mix-item"><span class="mix-dot purple"></span><b>100%</b> 语法题（选择 / 填空，来自全部 13 章、共 ' + allG.length + " 题）</div>" +
+      "</div>";
+    } else if (type === "vocab") {
+      scopeBlock = '<div class="panel-label">考试范围（词汇）</div>' + scopePills() +
+        '<div class="exam-scope-note">' + icon("keyboard", 16) + "<div><b>词汇范围：</b>" + esc(D.scopeLabel(scope)) + " → 共 " + words.length + " 个词（全部可考，不出语法题）</div></div>";
+      mixBlock = '<div class="exam-mix">' +
+        '<div class="mix-item"><span class="mix-dot green"></span><b>100%</b> 词汇听写（听音写词 / 听音写中文 / 看中文写德语，来自' + esc(D.scopeLabel(scope)) + " 共 " + words.length + " 词）</div>" +
+      "</div>";
+    } else {
+      var scopeNote = scope === "all"
+        ? "全部单元 → 语法题来自 <b>13 章全部语法</b>（共 " + gPoolScope.length + " 道可抽）"
+        : esc(D.scopeLabel(scope)) + " → 语法题<b>只来自本单元关联的 " + gIds.length + " 个语法点</b>（共 " + gPoolScope.length + " 道可抽）：" + gNames;
+      scopeBlock = '<div class="panel-label">考试范围（词汇 + 语法）</div>' + scopePills() +
+        '<div class="exam-scope-note">' + icon("book", 16) + "<div><b>词汇/语法范围：</b>词汇来自 " + esc(D.scopeLabel(scope)) + "（" + words.length + " 词）；" + scopeNote + "</div></div>";
+      mixBlock = '<div class="exam-mix">' +
+        '<div class="mix-item"><span class="mix-dot green"></span><b>50%</b> 词汇听写（来自' + esc(D.scopeLabel(scope)) + " 共 " + words.length + " 词）</div>" +
+        '<div class="mix-item"><span class="mix-dot purple"></span><b>50%</b> 语法题（来自' + (scope === "all" ? "13 章语法" : "本单元的 " + gIds.length + " 个语法点") + "）</div>" +
+      "</div>";
+    }
+    return pageHead("MOCK EXAM", "模拟考试", "三种试卷：词汇考察 / 混合考察（50%+50%）/ 语法考察（全部 13 章）。") +
       '<div class="panel">' +
-        '<div class="panel-label">考试范围</div>' + scopePills() +
-        '<div class="exam-scope-note">' + icon("book", 16) + "<div><b>语法题范围：</b>" + scopeNote + "</div></div>" +
+        '<div class="panel-label">试卷类型</div>' +
+        '<div class="exam-type-grid">' + typeCards + "</div>" +
+        scopeBlock +
         '<div class="panel-label">题量</div>' + countPills("set-exam-count", [20, 40, 60], cnt) +
-        '<div class="exam-mix">' +
-          '<div class="mix-item"><span class="mix-dot green"></span><b>约 60%</b> 词汇听写（听音写词 / 听音写中文 / 看中文写德语）</div>' +
-          '<div class="mix-item"><span class="mix-dot purple"></span><b>约 40%</b> 语法题（选择 / 填空，来自' + (scope === "all" ? "13 章语法" : "本单元的 " + gIds.length + " 个语法点") + "）</div>" +
-        "</div>" +
-        '<button class="btn btn-primary btn-lg btn-block" data-action="start-exam">开始考试（' + Math.min(cnt, maxQ) + " 题）</button>" +
+        mixBlock +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="start-exam">开始' + EXAM_TYPES[type].label + "（" + Math.min(cnt, maxQ) + " 题）</button>" +
       "</div>" +
       '<div class="info-strip">' + icon("clock", 18) + "<div><b>考试规则：</b>作答时看不到对错；可随时切题、看答题卡；交卷后立刻出分、逐题解析，错题自动进错题本。</div></div>";
   }
-  function startExam(scope, count) {
+  function startExam(scope, count, type) {
     scope = scope || S.settings.scope || "all";
     count = count || S.settings.examCount || 20;
-    var qs = D.buildExamQuestions(scope, count);
+    type = examTypeOf(type || S.settings.examType);
+    var qs = D.buildExamQuestions(scope, count, type);
     if (!qs.length) { toast("没有可考的题目"); return; }
-    App.lastExam = { scope: scope, count: count };
-    App.exam = { qs: qs, idx: 0, answers: new Array(qs.length).fill(null), startTime: Date.now(), timerId: null, submitted: false, result: null, scope: scope };
+    App.lastExam = { scope: scope, count: count, type: type };
+    App.exam = { qs: qs, idx: 0, answers: new Array(qs.length).fill(null), startTime: Date.now(), timerId: null, submitted: false, result: null, scope: scope, type: type };
     App.sheetOpen = false;
     goRoute("#/exam");
   }
@@ -1045,7 +1084,7 @@
       "</div>" +
       '<div class="exam-layout">' +
         '<div class="exam-main">' +
-          '<div class="exam-progress-line"><span>第 ' + (ex.idx + 1) + " / " + total + " 题</span><span>已答 " + answered + " 题</span></div>" +
+          '<div class="exam-progress-line"><span>' + examTypeLabel(ex.type) + " · 第 " + (ex.idx + 1) + " / " + total + " 题</span><span>已答 " + answered + " 题</span></div>" +
           '<div class="card exam-card">' + examQuestionHTML() + "</div>" +
           '<div class="exam-nav">' +
             '<button class="btn btn-secondary" data-action="exam-prev" ' + (ex.idx === 0 ? "disabled" : "") + ">" + icon("chevronL", 16) + " 上一题</button>" +
@@ -1101,7 +1140,7 @@
     var total = ex.qs.length;
     var score = Math.round(correct / total * 100);
     ex.result = { correct: correct, total: total, score: score, wrongs: wrongs, vTotal: vTotal, vCorrect: vCorrect, gTotal: gTotal, gCorrect: gCorrect, time: (Date.now() - ex.startTime) / 1000 };
-    S.exams.unshift({ date: Date.now(), score: score, correct: correct, total: total, scope: ex.scope });
+    S.exams.unshift({ date: Date.now(), score: score, correct: correct, total: total, scope: ex.scope, type: ex.type || "mixed" });
     S.exams = S.exams.slice(0, 12);
     D.save();
     render();
@@ -1122,11 +1161,13 @@
       '<div class="result-badge ' + (r.score >= 60 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
       "<h2>考试结束</h2>" +
       '<div class="result-score"><b>' + r.score + "</b><span>分</span></div>" +
-      '<div class="result-meta">答对 ' + r.correct + " / " + r.total + " · 用时 " + D.fmtTime(r.time) + " · " + (r.score >= 60 ? "及格" : "未及格") + "</div>" +
-      '<div class="breakdown">' +
-        '<div class="bd-item"><span>词汇听写</span><b>' + r.vCorrect + " / " + r.vTotal + "</b>" + bar(pctOf(r.vCorrect, r.vTotal), "bar-thin") + "</div>" +
-        '<div class="bd-item"><span>语法题</span><b>' + r.gCorrect + " / " + r.gTotal + "</b>" + bar(pctOf(r.gCorrect, r.gTotal), "bar-thin") + "</div>" +
-      "</div>" +
+      '<div class="result-meta">' + examTypeLabel(ex.type) + " · 答对 " + r.correct + " / " + r.total + " · 用时 " + D.fmtTime(r.time) + " · " + (r.score >= 60 ? "及格" : "未及格") + "</div>" +
+      (function () {
+        var bd = "";
+        if (r.vTotal > 0) bd += '<div class="bd-item"><span>词汇听写</span><b>' + r.vCorrect + " / " + r.vTotal + "</b>" + bar(pctOf(r.vCorrect, r.vTotal), "bar-thin") + "</div>";
+        if (r.gTotal > 0) bd += '<div class="bd-item"><span>语法题</span><b>' + r.gCorrect + " / " + r.gTotal + "</b>" + bar(pctOf(r.gCorrect, r.gTotal), "bar-thin") + "</div>";
+        return bd ? '<div class="breakdown ' + (r.vTotal > 0 && r.gTotal > 0 ? "" : "single") + '">' + bd + "</div>" : "";
+      })() +
       (r.wrongs.length ? '<div class="review-list"><div class="review-title">错题回顾（' + r.wrongs.length + "）</div>" + wrongHTML + "</div>" : '<p class="result-note">满分！这一套卷子没有错题。</p>') +
       '<div class="result-actions">' +
         '<button class="btn btn-primary btn-lg" data-action="exam-again">再考一次</button>' +
@@ -1489,7 +1530,9 @@
     }).join("");
     var exams = (S.exams || []).length ? '<div class="panel"><div class="panel-label">模拟考试记录</div><div class="exam-history">' + S.exams.map(function (e) {
       var d = new Date(e.date);
-      return '<div class="eh-row"><span>' + (d.getMonth() + 1) + "/" + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + '</span><span>' + D.scopeLabel(e.scope) + '</span><b class="' + (e.score >= 60 ? "ok" : "bad") + '">' + e.score + " 分</b></div>";
+      var etype = e.type || "mixed";
+      var elabel = examTypeLabel(etype) + (etype === "grammar" ? "" : " · " + D.scopeLabel(e.scope));
+      return '<div class="eh-row"><span>' + (d.getMonth() + 1) + "/" + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + "</span><span>" + elabel + '</span><b class="' + (e.score >= 60 ? "ok" : "bad") + '">' + e.score + " 分</b></div>";
     }).join("") + "</div></div>" : "";
     var accLabel = st.totalAnswered ? st.accuracy + "%" : "—";
     return pageHead("STATS", "统计与设置", "进度只存在这个浏览器里，记得偶尔导出备份。", '<a class="btn btn-secondary" href="#/calendar">' + icon("check", 16) + " 打卡日历</a>") +
@@ -1581,6 +1624,8 @@
         S.settings.practiceCount = Number(val); D.save(); render(); return;
       case "set-exam-count":
         S.settings.examCount = Number(val); D.save(); render(); return;
+      case "set-exam-type":
+        S.settings.examType = examTypeOf(val); D.save(); render(); return;
 
       case "start-memo": startMemo(); return;
       case "flip-card": flipMemo(); return;
@@ -1620,10 +1665,10 @@
       case "play-word": AM.playWord(id); return;
       case "play-example": AM.playExample(el.getAttribute("data-chapter"), Number(el.getAttribute("data-idx")), el.getAttribute("data-text")); return;
 
-      case "start-exam": startExam(S.settings.scope || "all", S.settings.examCount || 20); return;
+      case "start-exam": startExam(S.settings.scope || "all", S.settings.examCount || 20, S.settings.examType || "mixed"); return;
       case "close-exam": clearExamTimer(); App.exam = null; render(); return;
       case "exam-again":
-        if (App.lastExam) { clearExamTimer(); startExam(App.lastExam.scope, App.lastExam.count); }
+        if (App.lastExam) { clearExamTimer(); startExam(App.lastExam.scope, App.lastExam.count, App.lastExam.type); }
         return;
       case "exam-option":
         if (App.exam) { App.exam.answers[App.exam.idx] = Number(val); render(); }

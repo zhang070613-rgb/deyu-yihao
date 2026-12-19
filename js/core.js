@@ -158,6 +158,7 @@
         dailyPractice: 20,
         practiceCount: 10,
         examCount: 20,
+        examType: "mixed",
         scope: "all",
         mode: "listen-de",
         rate: 0.9
@@ -195,6 +196,7 @@
     var dp = Number(st.dailyPractice);
     if (!isFinite(dp) || dp < 0) dp = 20;
     st.dailyPractice = Math.max(0, Math.min(500, Math.round(dp)));
+    if (["vocab", "mixed", "grammar"].indexOf(st.examType) < 0) st.examType = "mixed";
     var boxMap = { 0: 1, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8 };
     var stageDays = [5 / 1440, 30 / 1440, 0.5, 1, 2, 4, 7, 15, 30];
     Object.keys(out.vocab).forEach(function (id) {
@@ -685,14 +687,27 @@
     var ids = NS.getScopeGrammar(scope);
     return NS.gQuestions.filter(function (q) { return ids.indexOf(q.chapterId) >= 0; });
   };
-  NS.buildExamQuestions = function (scope, count) {
+  NS.EXAM_TYPES = ["vocab", "mixed", "grammar"];
+  // type: vocab 纯词汇 / mixed 50%词汇+50%语法 / grammar 纯语法（不分单元，全部 13 章）
+  NS.buildExamQuestions = function (scope, count, type) {
     count = count || 20;
+    if (NS.EXAM_TYPES.indexOf(type) < 0) type = "mixed";
     var words = NS.getScopeWords(scope);
-    var grammarPool = NS.getScopeGrammarQuestions(scope);
-    var target = Math.min(count, grammarPool.length + words.length);
-    var gCount = Math.min(Math.round(target * 0.4), grammarPool.length);
-    var vCount = Math.min(target - gCount, words.length);
-    gCount = Math.min(target - vCount, grammarPool.length); // 词不够时用语法题补齐总题数
+    var grammarPool;
+    if (type === "grammar") grammarPool = NS.gQuestions.slice();            // 纯语法：全部单元、全部 13 章
+    else if (type === "mixed") grammarPool = NS.getScopeGrammarQuestions(scope);
+    else grammarPool = [];
+    var gCount = 0, vCount = 0;
+    if (type === "vocab") {
+      vCount = Math.min(count, words.length);
+    } else if (type === "grammar") {
+      gCount = Math.min(count, grammarPool.length);
+    } else {
+      var target = Math.min(count, grammarPool.length + words.length);
+      gCount = Math.min(Math.round(target * 0.5), grammarPool.length);
+      vCount = Math.min(target - gCount, words.length);
+      gCount = Math.min(target - vCount, grammarPool.length); // 词不够时用语法题补齐
+    }
     var gq = NS.shuffle(grammarPool).slice(0, gCount).map(function (q) { return { kind: "grammar", qid: q.id }; });
     var vq = [];
     NS.shuffle(words).forEach(function (w) {
