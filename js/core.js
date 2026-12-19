@@ -668,16 +668,36 @@
     }
     return out.slice(0, Math.min(count || 20, out.length));
   };
+  // 每个预备单元关联的语法点（选单元考试时，语法题只从这些章节抽）
+  NS.UNIT_GRAMMAR = {
+    u1: ["g01", "g02", "g03", "g04", "g05"],
+    u2: ["g02", "g03", "g04", "g05"],
+    u3: ["g01", "g02", "g03", "g04", "g05", "g10"],
+    u4: ["g02", "g03", "g04", "g05", "g06", "g10"],
+    u5: ["g02", "g03", "g04", "g05"],
+    u6: ["g01", "g02", "g03", "g04", "g05", "g06", "g10"]
+  };
+  NS.getScopeGrammar = function (scope) {
+    if (!scope || scope === "all") return NS.grammar.map(function (ch) { return ch.id; });
+    return NS.UNIT_GRAMMAR[scope] || [];
+  };
+  NS.getScopeGrammarQuestions = function (scope) {
+    var ids = NS.getScopeGrammar(scope);
+    return NS.gQuestions.filter(function (q) { return ids.indexOf(q.chapterId) >= 0; });
+  };
   NS.buildExamQuestions = function (scope, count) {
     count = count || 20;
     var words = NS.getScopeWords(scope);
-    var gCount = Math.min(Math.round(count * 0.4), NS.gQuestions.length);
-    var vCount = count - gCount;
-    var gq = NS.shuffle(NS.gQuestions).slice(0, gCount).map(function (q) { return { kind: "grammar", qid: q.id }; });
+    var grammarPool = NS.getScopeGrammarQuestions(scope);
+    var target = Math.min(count, grammarPool.length + words.length);
+    var gCount = Math.min(Math.round(target * 0.4), grammarPool.length);
+    var vCount = Math.min(target - gCount, words.length);
+    gCount = Math.min(target - vCount, grammarPool.length); // 词不够时用语法题补齐总题数
+    var gq = NS.shuffle(grammarPool).slice(0, gCount).map(function (q) { return { kind: "grammar", qid: q.id }; });
     var vq = [];
     NS.shuffle(words).forEach(function (w) {
       if (vq.length >= vCount) return;
-      var modes = w.short ? ["listen-de", "zh-de", "listen-zh"] : ["listen-zh"];
+      var modes = ["listen-de", "zh-de", "listen-zh"];
       vq.push({ kind: "vocab", wordId: w.id, mode: modes[Math.floor(Math.random() * modes.length)] });
     });
     return NS.shuffle(gq.concat(vq));

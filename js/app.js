@@ -961,14 +961,21 @@
   function renderExamSetup() {
     var cnt = S.settings.examCount || 20;
     var scope = S.settings.scope || "all";
-    var maxQ = D.getScopeWords(scope).length + D.gQuestions.length;
+    var gIds = D.getScopeGrammar(scope);
+    var gPool = D.getScopeGrammarQuestions(scope);
+    var maxQ = D.getScopeWords(scope).length + gPool.length;
+    var gNames = gIds.map(function (id) { var ch = D.gById[id]; return ch ? ch.no + " " + esc(ch.title) : id; }).join(" · ");
+    var scopeNote = scope === "all"
+      ? "全部单元 → 语法题来自 <b>13 章全部语法</b>（共 " + gPool.length + " 道可抽）"
+      : esc(D.scopeLabel(scope)) + " → 语法题<b>只来自本单元关联的 " + gIds.length + " 个语法点</b>（共 " + gPool.length + " 道可抽）：" + gNames;
     return pageHead("MOCK EXAM", "模拟考试", "计时、答题卡、交卷判分，按机考流程走一遍。") +
       '<div class="panel">' +
         '<div class="panel-label">考试范围</div>' + scopePills() +
+        '<div class="exam-scope-note">' + icon("book", 16) + "<div><b>语法题范围：</b>" + scopeNote + "</div></div>" +
         '<div class="panel-label">题量</div>' + countPills("set-exam-count", [20, 40, 60], cnt) +
         '<div class="exam-mix">' +
           '<div class="mix-item"><span class="mix-dot green"></span><b>约 60%</b> 词汇听写（听音写词 / 听音写中文 / 看中文写德语）</div>' +
-          '<div class="mix-item"><span class="mix-dot purple"></span><b>约 40%</b> 语法题（选择 / 填空，来自 13 章语法）</div>' +
+          '<div class="mix-item"><span class="mix-dot purple"></span><b>约 40%</b> 语法题（选择 / 填空，来自' + (scope === "all" ? "13 章语法" : "本单元的 " + gIds.length + " 个语法点") + "）</div>" +
         "</div>" +
         '<button class="btn btn-primary btn-lg btn-block" data-action="start-exam">开始考试（' + Math.min(cnt, maxQ) + " 题）</button>" +
       "</div>" +
