@@ -358,27 +358,40 @@
     App.memo = { scope: scope, queue: q.ids, idx: 0, flipped: false, results: { know: 0, fuzzy: 0, unknown: 0 }, free: q.free, repeat: {}, done: false };
     goRoute("#/memorize");
   }
+  function dailyNewOptions(cur) {
+    return [10, 20, 30, 40, 60, 999].map(function (n) {
+      return '<option value="' + n + '" ' + (Number(cur) === n ? "selected" : "") + ">" + (n >= 999 ? "不限" : n + " 词") + "</option>";
+    }).join("");
+  }
   function renderMemoSetup() {
     var scope = S.settings.scope || "all";
     var mc = D.memoCounts(scope);
     var hasTask = mc.due + mc.newRemaining > 0;
     var dn = S.settings.dailyNew || 20;
+    var dnLabel = dn >= 999 ? "不限" : dn + " 个";
+    var sess = S.settings.sessionSize || 20;
+    var btnN = Math.min(sess, mc.due + mc.newRemaining);
+    var limitNote = dn >= 999
+      ? "今日新词不限制：当前范围还有 " + mc.newRemaining + " 个新词没学。"
+      : "今日新词已学 " + mc.newDone + " / " + dn + " 个，还能学 " + mc.newRemaining + " 个新词。";
     return pageHead("MEMORIZE", "墨墨背词", "卡片正面只有一个单词，点开后才有完整形式和中文。") +
       '<div class="panel">' +
-        '<div class="panel-label">学习范围</div>' + scopePills() +
+        '<div class="panel-label">学习范围（当前：' + esc(D.scopeLabel(scope)) + "，共 " + mc.total + " 词）</div>" + scopePills() +
         '<div class="memo-overview">' +
           '<div class="mo-item"><b>' + mc.due + "</b><span>待复习</span></div>" +
-          '<div class="mo-item"><b>' + mc.newRemaining + "</b><span>今日新词</span></div>" +
-          '<div class="mo-item"><b>' + mc.seen + "</b><span>已学</span></div>" +
+          '<div class="mo-item"><b>' + mc.newRemaining + "</b><span>今日剩余新词</span></div>" +
+          '<div class="mo-item"><b>' + mc.seen + "</b><span>已学 / " + mc.total + "</span></div>" +
           '<div class="mo-item"><b>' + mc.mastered + "</b><span>已掌握</span></div>" +
         "</div>" +
-        '<div class="setting-row"><label>每日新词</label><select data-setting="dailyNew">' +
-          [10, 20, 30, 40].map(function (n) { return '<option value="' + n + '" ' + (dn === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") +
+        '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>" + limitNote + "</b>每轮最多抽 " + sess + " 个词；整本词库共 " + D.words.length + " 词，背完一组点「再来一组」继续。</div></div>" +
+        '<div class="setting-row"><label>每日新词上限</label><select data-setting="dailyNew">' + dailyNewOptions(dn) + "</select></div>" +
+        '<div class="setting-row"><label>每轮背词数量</label><select data-setting="sessionSize">' +
+          [10, 20, 30, 50].map(function (n) { return '<option value="' + n + '" ' + (sess === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") +
         "</select></div>" +
-        '<button class="btn btn-primary btn-lg btn-block" data-action="start-memo">' + (hasTask ? "开始背词（" + Math.min(S.settings.sessionSize || 20, mc.due + mc.newRemaining) + " 词）" : "自由复习 20 词") + "</button>" +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="start-memo">' + (hasTask ? "开始背词（本轮 " + btnN + " 词）" : "自由复习（" + Math.min(sess, mc.seen || sess) + " 词）") + "</button>" +
         '<p class="hint-line">键盘：空格翻面 · 1 不认识 · 2 模糊 · 3 认识 · L 听发音</p>' +
       "</div>" +
-      '<div class="info-strip">' + icon("spark", 18) + "<div><b>怎么算「认识」？</b>认识 → 间隔 1/2/4/7/15 天复习；模糊 → 12 小时后再见；不认识 → 排到队尾，稍后重来。</div></div>";
+      '<div class="info-strip">' + icon("spark", 18) + "<div><b>为什么不是全部 " + D.words.length + " 词？</b>每日新词上限（默认 20）控制今天最多学几个新词，避免贪多；每轮最多抽 " + sess + " 个。想多学就把「每日新词上限」调到 30 / 40 / 不限，想每组多背点就调「每轮背词数量」。</div></div>";
   }
   function renderMemoSession() {
     var m = App.memo;
@@ -433,6 +446,15 @@
   function renderMemoSummary() {
     var r = App.memo.results;
     var total = r.know + r.fuzzy + r.unknown;
+    var mScope = App.memo.scope || "all";
+    var rest = D.memoCounts(mScope);
+    var dnNow = S.settings.dailyNew || 20;
+    var endNote = "";
+    if (dnNow < 999 && rest.newRemaining === 0 && rest.fresh > 0) {
+      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今天的 " + dnNow + " 个新词额度已学完</b>，还有 " + rest.fresh + " 个新词留到明天。想现在继续，就回背词页把「每日新词上限」改成 30 / 40 / 不限，然后点「开始背词」。</div></div>";
+    } else if (rest.due + rest.newRemaining > 0) {
+      endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>还有得学：</b>待复习 " + rest.due + " 个 · 今日剩余新词 " + rest.newRemaining + " 个。点「再来一组」继续。</div></div>";
+    }
     return '<div class="result-wrap">' +
       '<div class="result-badge good">' + icon("spark", 30) + "</div>" +
       "<h2>这一组完成了</h2>" +
@@ -442,6 +464,7 @@
         "<div><b>" + r.unknown + "</b><span>不认识</span></div>" +
       "</div>" +
       '<p class="result-note">共复习 ' + total + " 次。不认识的词已排到队尾重来一遍，之后会更快再见到它们。</p>" +
+      endNote +
       '<div class="result-actions">' +
         '<button class="btn btn-primary btn-lg" data-action="memo-again">再来一组</button>' +
         '<a class="btn btn-secondary btn-lg" href="#/practice">去听写</a>' +
@@ -1053,8 +1076,8 @@
       '<div class="panel"><div class="panel-label">语法 13 章最佳成绩</div><div class="stat-g-list">' + gRows + "</div></div>" +
       exams +
       '<div class="panel"><div class="panel-label">学习设置</div>' +
-        '<div class="setting-row"><label>每日新词</label><select data-setting="dailyNew">' + [10, 20, 30, 40].map(function (n) { return '<option value="' + n + '" ' + (S.settings.dailyNew === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") + "</select></div>" +
-        '<div class="setting-row"><label>每轮背词数量</label><select data-setting="sessionSize">' + [10, 20, 30].map(function (n) { return '<option value="' + n + '" ' + (S.settings.sessionSize === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") + "</select></div>" +
+        '<div class="setting-row"><label>每日新词上限</label><select data-setting="dailyNew">' + dailyNewOptions(S.settings.dailyNew) + "</select></div>" +
+        '<div class="setting-row"><label>每轮背词数量</label><select data-setting="sessionSize">' + [10, 20, 30, 50].map(function (n) { return '<option value="' + n + '" ' + (S.settings.sessionSize === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") + "</select></div>" +
         '<div class="setting-row"><label>听写默认题量</label><select data-setting="practiceCount">' + [10, 20, 30].map(function (n) { return '<option value="' + n + '" ' + (S.settings.practiceCount === n ? "selected" : "") + ">" + n + " 题</option>"; }).join("") + "</select></div>" +
         '<div class="setting-row"><label>默认语速</label><select data-setting="rate">' +
           '<option value="0.8" ' + (S.settings.rate == 0.8 ? "selected" : "") + ">0.8× 慢速</option>" +

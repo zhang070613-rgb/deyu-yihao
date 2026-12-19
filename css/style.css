@@ -293,6 +293,13 @@ a { color: var(--blue); }
 .mo-item { background: var(--bg-soft); border-radius: 16px; padding: 14px 8px; }
 .mo-item b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
 .mo-item span { font-size: 12px; color: var(--ink-2); }
+.memo-limit-note {
+  display: flex; gap: 10px; align-items: flex-start; background: #f7fef2; border: 1px solid #d9f2c2;
+  border-radius: 14px; padding: 12px 14px; font-size: 13px; color: #42522f; line-height: 1.65; margin-bottom: 14px;
+}
+.memo-limit-note .ic { color: var(--green-ink); margin-top: 2px; }
+.memo-limit-note b { color: var(--green-ink); }
+.result-wrap .memo-limit-note { text-align: left; margin-top: 16px; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 14px; border-top: 1px solid var(--line-2); }
 .setting-row:first-of-type { border-top: 0; }
 .setting-row label { color: var(--ink); }
