@@ -468,11 +468,21 @@
   NS.doneTodayIds = function (today) {
     return (NS.state.dayDone && NS.state.dayDone[today || NS.todayKey()]) || {};
   };
+  // 今日「学过」的不同单词数（全局，跨所有单元）：只要今天见过这个词（无论认识/模糊/忘记）就算占用了每日学习量
+  NS.studiedTodayGlobal = function (today) {
+    today = today || NS.todayKey();
+    var n = 0;
+    NS.words.forEach(function (w) {
+      var p = NS.state.vocab[w.id];
+      if (p && p.seen && p.lastDay === today) n++;
+    });
+    return n;
+  };
   NS.memoCounts = function (scope) {
     var now = Date.now(), today = NS.todayKey();
     var pool = NS.getScopeWords(scope);
     var dd = NS.doneTodayIds(today);
-    var due = 0, dueReview = 0, repeatPending = 0, fresh = 0, newDone = 0, seen = 0, mastered = 0, doneToday = 0;
+    var due = 0, dueReview = 0, repeatPending = 0, fresh = 0, newDone = 0, seen = 0, mastered = 0;
     pool.forEach(function (w) {
       var p = NS.state.vocab[w.id];
       if (p && p.seen) {
@@ -484,13 +494,14 @@
         }
         if (NS.isMastered(p)) mastered++;
         if (p.firstDay === today) newDone++;
-        if (dd[w.id]) doneToday++;
       } else fresh++;
     });
+    var doneToday = Object.keys(dd).length;       // 今天欠账清零（完成）的词数（全局）
+    var studiedToday = NS.studiedTodayGlobal(today); // 今天学过的不同单词数（全局，含欠账未清的）
     var dl = NS.dailyLearn();
-    // 墨墨规则：每日学习量 = 复习 + 新词；今天已完成的词（含复习）也占用学习量，复习多时新词自动减少
-    var limit = Math.max(0, dl - doneToday - due);
-    return { due: due, dueReview: dueReview, repeatPending: repeatPending, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, doneToday: doneToday, total: pool.length, dailyLearn: dl };
+    // 每日学习量是全局上限：今天学过的词已计入，切换单元不会重置额度
+    var limit = Math.max(0, dl - studiedToday - due);
+    return { due: due, dueReview: dueReview, repeatPending: repeatPending, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, doneToday: doneToday, studiedToday: studiedToday, total: pool.length, dailyLearn: dl };
   };
   NS.buildMemorizeQueue = function (scope, opts) {
     opts = opts || {};
@@ -508,11 +519,10 @@
     });
     var fresh = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return !p || !p.seen; });
     var newDone = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.firstDay === today; }).length;
-    var dd = NS.doneTodayIds(today);
-    var doneToday = pool.filter(function (w) { return !!dd[w.id]; }).length;
     var dl = NS.dailyLearn();
-    // 今天已完成的词（新词 + 复习）已经占用的学习量也要扣掉，避免刚背完又冒出额外任务
-    var limit = Math.max(0, dl - doneToday - due.length);
+    // 每日学习量是全局上限：今天学过的不同单词数（跨所有单元）都算已使用额度
+    var studiedToday = NS.studiedTodayGlobal(today);
+    var limit = Math.max(0, dl - studiedToday - due.length);
     var q = due.concat(fresh.slice(0, limit));
     var free = false;
     if (!q.length) {
@@ -525,7 +535,8 @@
   // 今日计划是否完成（到期复习清零 + 新词额度用完/无新词）
   NS.isDayDone = function (scope) {
     var mc = NS.memoCounts(scope);
-    if (mc.dailyLearn > 0 && mc.doneToday >= mc.dailyLearn) return true; // 今天学习量已做满
+    // 今天学过的不同单词数（全局，跨单元）达到每日学习量 → 今天算背完，任何单元都不能再学新词
+    if (mc.dailyLearn > 0 && mc.studiedToday >= mc.dailyLearn) return true;
     return mc.due === 0 && mc.newRemaining === 0 && (mc.doneToday > 0 || mc.fresh === 0 || mc.dailyLearn === 0 || !!NS.state.checkins[NS.todayKey()]);
   };
   NS.pickModeForWord = function (w, mode) {
