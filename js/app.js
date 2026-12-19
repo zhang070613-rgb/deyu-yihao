@@ -405,7 +405,8 @@
         "<li><b>熟知</b>：永久不再安排复习（仍保留在已学记录里）。</li>" +
         "<li><b>当天第一次反馈</b>决定长期间隔；同一天内的后续反馈只影响当天是否再出现，不改变长期间隔。</li>" +
         "<li><b>每日学习量 = 到期复习 + 新词</b>：复习多，新词自动减少。</li>" +
-        "<li>本网站保留你定的规则：<b>进度条只在点「认识」或「熟知」时前进</b>；模糊 / 忘记进度不变，词会排到队尾，直到「认识」才算今天完成。</li>" +
+        "<li><b>欠账弥补（进度恢复规则）：</b>点「忘记」欠 2 次「认识」，点「模糊」欠 1 次「认识」；每点一次「认识」还 1 笔，欠账清零才算今天完成、进度条才 +1。欠账可累加（如忘记 2 次 = 欠 4 次认识，模糊 + 忘记 = 欠 3 次认识），欠账只在当天结算。</li>" +
+        "<li>本网站保留你定的规则：<b>进度条只在「认识」或「熟知」时前进</b>；欠账没还清就排到队尾继续背，直到欠账为 0。</li>" +
       "</ul>FSRS 源自墨墨背单词的 DHP 记忆模型（同一研究团队的 KDD'22 论文），和 Anki 现用的 FSRS 是同一套开源算法；每个词单独记录难度、记忆稳定性、下次到期时间。</div></div>" +
       '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>每日学习量：</b>在右边输入框里直接填数字（0–500），点一下别处或按回车就保存。填 20 = 每天的学习总量 20（到期复习 + 新词）；填 0 = 今天只做到期复习、不学新词。</div></div>";
   }
@@ -416,6 +417,8 @@
     if (!w) { m.done = true; return renderMemoSummary(); }
     var doneCount = Object.keys(m.doneSet || {}).length;
     var pct = pctOf(Math.min(doneCount, m.planTotal), m.planTotal);
+    var progNow = D.getProg(w.id);
+    var debtNow = (progNow && progNow.debtDay === D.todayKey() && !progNow.suspended) ? (progNow.debt || 0) : 0;
     return sessionTop("close-memo", pct, doneCount, m.planTotal, "", "已完成 ") +
       '<div class="memo-wrap">' +
         (m.free ? '<div class="session-note">今日任务已完成，正在自由复习</div>' : "") +
@@ -426,6 +429,7 @@
                 (w.pluralFull ? '<div class="memo-plural">复数 ' + esc(w.pluralFull) + (w.pluralRaw ? "（" + esc(w.pluralRaw) + "）" : "") + "</div>" : "") +
                 '<div class="memo-zh">' + esc(w.zh) + "</div>" +
                 '<div class="memo-meta">' + esc(w.pos) + (w.gender ? " · " + esc(w.gender) : "") + (w.article ? " · " + esc(w.article) : "") + "</div>" +
+                (debtNow > 0 ? '<div class="memo-debt">还欠 ' + debtNow + ' 次「认识」才能完成</div>' : "") +
                 '<div class="memo-audio-hint">' + icon("volume", 14) + " 再点卡片可重听</div>" +
               "</div>"
             : '<span class="memo-bare">' + esc(w.bare) + '</span><span class="memo-tap">' + icon("tap", 16) + " 轻点显示答案</span>") +
@@ -450,16 +454,19 @@
   function rateMemo(rating) {
     var m = App.memo; if (!m || m.done || !m.flipped) return;
     var id = m.queue[m.idx];
-    D.rateWord(id, rating);
+    var res = D.rateWord(id, rating);
     m.results[rating] = (m.results[rating] || 0) + 1;
-    if (rating === "know" || rating === "suspend") {
-      // 只有「认识 / 熟知」才推进进度（同一个词只算一次）
+    if (res.completed) {
+      // 欠账清零（认识 / 熟知）才推进进度，同一个词只算一次
       if (m.planSet[id] && !m.doneSet[id]) m.doneSet[id] = true;
     } else {
-      // 模糊 / 忘记：进度不加，排到队尾；长期间隔已由今天第一次反馈通过 FSRS 定好，后续不再改
+      // 还有欠账：进度不加，排到队尾再背；长期间隔已由今天第一次反馈通过 FSRS 定好，后续不再改
       var pending = {};
       for (var j = m.idx + 1; j < m.queue.length; j++) pending[m.queue[j]] = true;
       if (!pending[id]) m.queue.push(id);
+      if (rating === "know") toast("还欠 " + res.debt + " 次「认识」才能完成，已排到队尾");
+      else if (rating === "fuzzy") toast("模糊：欠 1 次「认识」，已排到队尾");
+      else if (rating === "forget") toast("忘记：欠 2 次「认识」，已排到队尾");
     }
     m.idx++;
     m.flipped = false;
@@ -501,7 +508,7 @@
         "<div><b>" + (r.forget || 0) + "</b><span>忘记</span></div>" +
         "<div><b>" + (r.suspend || 0) + "</b><span>熟知</span></div>" +
       "</div>" +
-      '<p class="result-note">共作答 ' + total + " 次。按墨墨规则：当天第一次反馈（认识→Good / 模糊→Hard / 忘记→Again）由 FSRS 决定长期间隔；同一天的重复只影响当天出现，不改长期间隔。</p>" +
+      '<p class="result-note">共作答 ' + total + " 次。按墨墨规则：当天第一次反馈（认识→Good / 模糊→Hard / 忘记→Again）由 FSRS 决定长期间隔；同一天的重复只影响当天出现，不改长期间隔。欠账规则：忘记欠 2 次认识、模糊欠 1 次认识，还清才计入进度。</p>" +
       endNote +
       '<div class="result-actions">' +
         '<button class="btn btn-primary btn-lg" data-action="memo-again">再来一组</button>' +

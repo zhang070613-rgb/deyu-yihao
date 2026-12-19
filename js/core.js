@@ -185,6 +185,8 @@
       if (p.stage == null) p.stage = boxMap[p.box || 0] || 1;
       if (p.suspended == null) p.suspended = false;
       if (p.repeatToday == null) p.repeatToday = false;
+      if (p.debt == null) p.debt = 0;
+      if (p.debtDay == null) p.debtDay = null;
       if (p.lastDay == null) p.lastDay = p.last ? NS.dateKey(new Date(p.last)) : null;
       if (!p.fsrs) {
         var days = stageDays[Math.max(0, Math.min(stageDays.length - 1, (p.stage || 1) - 1))] || 1;
@@ -242,45 +244,62 @@
     if (p.repeatToday == null) p.repeatToday = false;
     p.last = now;
     var firstToday = p.lastDay !== today;
+    if (p.debt == null) p.debt = 0;
+    if (p.debtDay == null) p.debtDay = null;
+    var completed = false;
     if (rating === "suspend") {
+      // 熟知：直接清零并完成，永久不再复习
       p.suspended = true;
       p.suspendedAt = now;
       p.repeatToday = false;
       p.lastDay = today;
+      p.debt = 0;
+      p.debtDay = today;
       p.right = (p.right || 0) + 1;
-    } else if (firstToday) {
-      p.lastDay = today;
-      p.firstRatingToday = rating;
-      NS.scheduleFsrs(p, rating, now);
-      if (rating === "know") {
-        p.right = (p.right || 0) + 1;
-        p.repeatToday = false;
-      } else if (rating === "fuzzy") {
-        p.right = (p.right || 0) + 1;
-        p.repeatToday = true;
-      } else {
-        p.wrong = (p.wrong || 0) + 1;
-        p.repeatToday = true;
-        NS.addWrongVocab(id, "memorize");
-      }
+      completed = true;
     } else {
-      // 当天不是第一次：不改 FSRS 长期间隔
-      p.lastDay = today;
-      if (rating === "know") {
-        p.repeatToday = false;
-        p.right = (p.right || 0) + 1;
-      } else if (rating === "fuzzy") {
-        p.repeatToday = true;
-        p.right = (p.right || 0) + 1;
+      if (firstToday) {
+        // 墨墨规则：当天首次反馈决定 FSRS 长期间隔
+        p.lastDay = today;
+        p.firstRatingToday = rating;
+        NS.scheduleFsrs(p, rating, now);
+        // 新的一天重新开始计欠账
+        p.debt = 0;
+        p.debtDay = today;
       } else {
+        // 当天不是第一次：不改 FSRS 长期间隔
+        p.lastDay = today;
+        if (p.debtDay !== today) { p.debt = 0; p.debtDay = today; }
+      }
+      if (rating === "know") {
+        p.right = (p.right || 0) + 1;
+        // 每点一次「认识」还 1 笔欠账；欠账为 0 才算今天完成
+        if (p.debt > 0) p.debt -= 1;
+        if (p.debt === 0) {
+          p.repeatToday = false;
+          completed = true;
+        } else {
+          p.repeatToday = true;
+          completed = false;
+        }
+      } else if (rating === "fuzzy") {
+        // 模糊：欠 1 次「认识」
+        p.right = (p.right || 0) + 1;
+        p.debt += 1;
         p.repeatToday = true;
+        completed = false;
+      } else {
+        // 忘记：欠 2 次「认识」
         p.wrong = (p.wrong || 0) + 1;
+        p.debt += 2;
+        p.repeatToday = true;
+        completed = false;
         NS.addWrongVocab(id, "memorize");
       }
     }
     NS.recordDaily(rating === "know" || rating === "suspend");
     NS.save();
-    return { isNew: isNew, firstToday: firstToday, due: p.due, fsrs: p.fsrs, suspended: !!p.suspended };
+    return { isNew: isNew, firstToday: firstToday, due: p.due, fsrs: p.fsrs, suspended: !!p.suspended, debt: p.debt, completed: completed };
   };
 
   /* ---------- 错题本 ---------- */
