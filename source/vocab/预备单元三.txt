@@ -1,12 +1,12 @@
-德语（原样整体） 中文意思 性/数标注
+﻿德语（原样整体） 中文意思 性/数标注
 woher 从哪里 —
 kommen (+Dir) 来 —
-Woher kommt X? 某某是哪里人/从哪儿来？ —
+Woher kommen Sie? 您从哪里来？ —
 sie 她 —
 aus +Dat 从……来 —
-Sie kommt/ist aus... 她来自……。她是……人。 —
+Sie kommt aus China. 她来自中国。 —
 was 什么 —
-Was ist X? 某某是干什么的？ —
+Was ist er? 他是做什么的？ —
 der Lehrer, - 教师 阳性
 die Lehrerin, -nen 女教师 阴性
 der Schüler, - （中、小）学生 阳性

@@ -457,7 +457,8 @@
         }
         var note = "";
         if (candidates[i].kind === "alt") {
-          if (word.kind === "noun") note = "拼写对了！完整形式要带冠词：" + word.answer;
+          if (word.optionalArticle) note = "答对了！语言名词通常不加冠词，写 " + candidates[i].text + " 也算对";
+          else if (word.kind === "noun") note = "拼写对了！完整形式要带冠词：" + word.answer;
           else note = "答对了！标准写法：" + word.answer;
         } else if (candidates[i].kind === "plural") {
           note = "复数标注也写对了：" + word.pluralRaw + (word.pluralFull ? " → " + word.pluralFull : "");
@@ -620,17 +621,15 @@
   // 某个单元在某个题型下的题量统计（给默写页展示，数字必须自洽：词+句=总题数，可练+跳过=总题数）
   NS.unitStats = function (scope, mode) {
     var pool = NS.getScopeWords(scope);
-    var total = pool.length, words = 0, sentences = 0, placeholder = 0, longSent = 0, skipped = 0, usable = 0;
-    var typingMode = (mode === "listen-de" || mode === "zh-de");
+    var total = pool.length, words = 0, sentences = 0, placeholder = 0, longSent = 0;
     pool.forEach(function (w) {
       var isSent = /\s/.test(w.bare || "");
       if (isSent) sentences++; else words++;
       if (w.placeholder) placeholder++;
       if (!w.placeholder && !w.short) longSent++;
-      var skip = !!w.placeholder || (typingMode && !w.short);
-      if (skip) skipped++; else usable++;
     });
-    return { total: total, words: words, sentences: sentences, placeholder: placeholder, longSent: longSent, skipped: skipped, usable: usable, typingMode: typingMode };
+    // 词库已清理：所有内容都能听写、默写、看中文写德语，无需跳过任何题
+    return { total: total, words: words, sentences: sentences, placeholder: placeholder, longSent: longSent, skipped: 0, usable: total, typingMode: false };
   };
   NS.recordPractice = function (correct) {
     var k = NS.todayKey();
@@ -649,25 +648,21 @@
   };
   NS.pickModeForWord = function (w, mode) {
     if (mode === "mixed") {
-      var modes = ["listen-zh"];
-      if (w.short) modes.push("listen-de", "zh-de");
+      var modes = ["listen-zh", "listen-de", "zh-de"];
       return modes[Math.floor(Math.random() * modes.length)];
     }
-    if (mode === "listen-de" || mode === "zh-de") return w.short ? mode : null;
     return mode;
   };
   NS.buildPracticeQuestions = function (ids, mode, count) {
-    // 所有题型都不出占位句（带 X / ... 的句型）；听音写词 / 看中文写德语再跳过超长句
-    var pool = NS.words.filter(function (w) { return ids.indexOf(w.id) >= 0 && !w.placeholder; });
+    // 词库已简化清理：全部词条都可以听音写词 / 听音写中文 / 看中文写德语，不再跳过任何内容
+    var pool = NS.words.filter(function (w) { return ids.indexOf(w.id) >= 0; });
     var out = [];
     if (mode === "mixed") {
       NS.shuffle(pool).forEach(function (w) {
-        var m = NS.pickModeForWord(w, "mixed");
-        if (m) out.push({ wordId: w.id, mode: m });
+        out.push({ wordId: w.id, mode: NS.pickModeForWord(w, "mixed") });
       });
     } else {
-      var fit = mode === "listen-zh" ? pool : pool.filter(function (w) { return w.short; });
-      out = NS.shuffle(fit).map(function (w) { return { wordId: w.id, mode: mode }; });
+      out = NS.shuffle(pool).map(function (w) { return { wordId: w.id, mode: mode }; });
     }
     return out.slice(0, Math.min(count || 20, out.length));
   };

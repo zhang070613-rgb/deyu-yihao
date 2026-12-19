@@ -1,4 +1,4 @@
-德语（原样整体） 中文意思 性/数标注
+﻿德语（原样整体） 中文意思 性/数标注
 Guten Morgen! 早上好！您好！ —
 der Morgen, - 早晨 阳性
 Guten Abend! 晚上好！您好！ —
@@ -28,9 +28,9 @@ ja 是 —
 nein 不 —
 die Entschuldigung, -en 原谅，抱歉 阴性
 Oh, Entschuldigung! 噢，对不起！噢，请原谅！ —
-Heißt das ...? 这叫……吗？ —
-Ist das ...? 这是……吗？ —
-Sind Sie ...? 您是……吗？ —
+Wie heißt das Buch? 这本书叫什么名字？ —
+Ist das ein Buch? 这是一本书吗？ —
+Sind Sie Student? 您是大学生吗？ —
 der Bleistift, -e 铅笔 阳性
 der Kugelschreiber, - 圆珠笔 阳性
 das Haus, ¨-er 房屋 中性

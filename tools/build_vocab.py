@@ -48,6 +48,8 @@ def split_line(line):
         return None
     gender = m.group(1)
     rest = line[: m.start()].rstrip()
+    # 去掉德语栏里的括号补充，如 "das Telefon (或: Telefon), -e"
+    rest = re.sub(r"\(或[:：][^)]*\)", "", rest)
     m2 = CJK_RE.search(rest)
     if not m2:
         return None
@@ -246,12 +248,14 @@ def parse_entry(idx, unit, unit_name, line):
         plural = make_plural(noun, plural_raw)
         if plural_only:
             plural = noun
-            plural_raw = plural_raw or "(nur Pl.)"
-        # 显示时把 ¨- 写成「两点在横杠上方」：-̈ （连字符 + combining diaeresis U+0308）
-        plural_disp = plural_raw.replace("¨-", "-\u0308") if plural_raw else plural_raw
-        # 构造显示文本
+        # 显示时把 ¨- 写成「两点在横杠上方」：-̈；去掉 ...leute、(nur Pl.) 这类占位写法
+        if plural_only or (plural_raw and plural_raw.startswith("...")):
+            plural_disp = None
+        else:
+            plural_disp = plural_raw.replace("¨-", "-\u0308") if plural_raw else plural_raw
+        # 构造显示文本（语言名不加括号里的 das；只写单词本身）
         if optional_article:
-            display = f"({article}) {noun}"
+            display = noun
         else:
             if plural_disp:
                 display = f"{article} {noun}, {plural_disp}"
@@ -260,14 +264,20 @@ def parse_entry(idx, unit, unit_name, line):
         answer = f"{article} {noun}" if article else noun
         alts = [noun]
         speak = f"{article} {noun}" if article else noun
+        if optional_article:
+            display = noun
+            answer = noun
+            alts = [f"{article} {noun}"]
+            speak = noun
         if plural_only:
             answer = f"die {noun}"
             alts = [noun]
             speak = f"die {noun}"
+            display = f"{article} {noun}"
     else:
         # 处理多形式，如 "mein, meine" / "o. k., O. K. = okay" / 斜杠变体
         if clean == "o. k., O. K. = okay":
-            display = clean
+            display = "okay"
             answer = "okay"
             alts = ["o. k.", "o.k.", "OK", "O.K."]
             speak = "okay"
@@ -291,12 +301,13 @@ def parse_entry(idx, unit, unit_name, line):
             surface = re.sub(r"\s+", " ", surface)
             answer = surface
             speak = surface
-            display = clean
-        if "..." in answer:
-            placeholder = True
+            display = surface if re.search(r"\+[A-Za-z]", clean) else clean
+        placeholder = bool(re.search(r"(^|\s)X(\s|$|\?)", answer)) or "..." in answer
     # 清理
     answer = answer.strip()
     alts = [a.strip() for a in alts if a.strip() and a.strip() != answer]
+    # 占位符只看最终要写/要读的答案本身（复数的 ...leute 标注不算占位符）
+    placeholder = bool(re.search(r"(^|\s)X(\s|$|\?)", answer)) or "..." in answer
     # 是否适合拼写/听写：短词/短语，无占位符
     words = [w for w in re.split(r"\s+", re.sub(r"[.,!?;:]", "", speak or answer)) if w]
     # 名词的冠词不算长度

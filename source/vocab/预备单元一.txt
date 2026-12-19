@@ -1,8 +1,8 @@
-德语（原样整体） 中文意思 性/数标注
+﻿德语（原样整体） 中文意思 性/数标注
 wer 谁 —
 Wer ist das? 这是谁？ —
 das 这 —
-das ist ... 这是…… —
+Das ist ein Buch. 这是一本书。 —
 Guten Tag! 您好！你好！ —
 Tag! 你好 —
 der Tag, -e 白天 阳性
@@ -11,12 +11,12 @@ der Herr, -en 先生 阳性
 die Frau, -en 妇女，太太，夫人 阴性
 ich 我 —
 heißen 名叫，叫做 —
-Ich heiße ... 我叫…… —
+Ich heiße Anna. 我叫安娜。 —
 Wie bitte? 您说什么？ —
-Mein Name ist ... 我的名字是…… —
+Mein Name ist Anna. 我的名字是安娜。 —
 mein, meine 我的 —
 der Name, -n 名字 阳性
-ich bin ... 我是…… —
+Ich bin Student. 我是大学生。 —
 und 和 —
 Sie 您 —
 Und Sie? 您呢？ —
@@ -28,14 +28,14 @@ auf Deutsch 用德语 —
 bitte 请 —
 Wie heißt das da auf Deutsch? 这用德语怎么说？ —
 da 这儿 —
-das heißt ... 这叫做…… —
+das heißt 也就是说，即 —
 die Tafel, -n 黑板 阴性
 hier 这里 —
 das Heft, -e 练习本 中性
 die Uhr, -en 表 阴性
 danke 谢谢 —
 (das) Chinesisch 汉语 中性
-Was heißt ... auf Chinesisch? ……汉语怎么说？ —
+Was heißt das auf Chinesisch? 这在汉语里怎么说？ —
 das Buch, ¨-er 书 中性
 Ich weiß nicht. 我不知道。 —
 das Bild, -er 图片 中性

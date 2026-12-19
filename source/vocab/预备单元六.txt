@@ -1,4 +1,4 @@
-德语（原样整体） 中文意思 性/数标注
+﻿德语（原样整体） 中文意思 性/数标注
 zeigen +A (+D) 给……看 —
 die Familie [fa'mi:liə], -n 家庭 阴性
 das Familienfoto, -s 全家福 中性
@@ -12,8 +12,8 @@ der Dolmetscher, - （口译）译员 阳性
 die Dolmetscherin, -nen 女译员 阴性
 sie 他们 —
 leben 生活 —
-Was ist X von Beruf? 某某是什么职业？ —
-X ist von Beruf ... 某某的职业是…… —
+Was ist er von Beruf? 他是做什么职业的？ —
+Er ist von Beruf Arzt. 他的职业是医生。 —
 der Beruf, -e 职业 阳性
 der Arzt, ¨-e 医生 阳性
 die Ärztin, -nen 女医生 阴性

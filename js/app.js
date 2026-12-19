@@ -688,15 +688,8 @@
   function unitStatsHTML(scope, mode) {
     var us = D.unitStats(scope, mode);
     var label = (MODES[mode] || {}).label || mode;
-    var skipParts = [];
-    if (us.placeholder) skipParts.push("带 X / … 占位符的句型 " + us.placeholder + " 条");
-    if (us.typingMode && us.longSent) skipParts.push("超长句 " + us.longSent + " 条");
-    var skipText = us.skipped
-      ? "需跳过 " + us.skipped + " 题（" + skipParts.join(" · ") + "）"
-      : "全部可默写，无需跳过";
-    var extra = (!us.typingMode && us.longSent)
-      ? "「" + label + "」连超长句也能练（会随机考整句意思/听写）"
-      : "「" + label + "」实际可默写 " + us.usable + " 题";
+    var skipText = us.skipped ? ("需跳过 " + us.skipped + " 题") : "全部可默写，无需跳过";
+    var extra = "听音写词 / 听音写中文 / 看中文写德语 / 混合 都能练（" + us.usable + " 题全部可用）";
     return '<div class="unit-stats">' +
       '<div class="us-title">' + esc(D.scopeLabel(scope)) + " · 题量统计</div>" +
       '<div class="us-nums">' +

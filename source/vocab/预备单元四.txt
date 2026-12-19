@@ -1,4 +1,4 @@
-德语（原样整体） 中文意思 性/数标注
+﻿德语（原样整体） 中文意思 性/数标注
 die Zahl, -en 数，数字 阴性
 null 零 —
 eins 一 —
@@ -19,7 +19,7 @@ die Nummer, -n 编号，号，号码 阴性
 die Hausnummer, -n 门牌号码 阴性
 die Postleitzahl, -en 邮编 阴性
 die Stadt, ¨-e 城市 阴性
-das Telefon (或: Telefon), -e 电话 中性
+das Telefon, -e 电话 中性
 die Telefonnummer, -n 电话号码 阴性
 das Handy ['hɛndi], -s 手机 中性
 die Handynummer, -n 手机号码 阴性
