@@ -1,0 +1,1319 @@
+/* 德语一号 · 主应用（无构建、原生 JS SPA） */
+(function () {
+  "use strict";
+  var D = window.DEYU;
+  var S = D.state;
+  var AM = window.AudioMgr;
+  var app = document.getElementById("app");
+  var modalRoot = document.getElementById("modal-root");
+  var toastEl = document.getElementById("toast");
+
+  var App = window.App = {
+    memo: null,
+    practice: null,
+    lastPractice: null,
+    exam: null,
+    lastExam: null,
+    gQuiz: null,
+    wrongTab: "vocab",
+    sheetOpen: false,
+    modal: null,
+    toastTimer: null
+  };
+
+  /* ---------------- 图标 ---------------- */
+  var ICONS = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+    cards: '<rect x="7" y="3" width="12" height="15" rx="2"/><path d="M4 7v11a3 3 0 0 0 3 3h9"/>',
+    headphones: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.6"/><rect x="17" y="14" width="4" height="6" rx="1.6"/>',
+    exam: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 12h6M9 16h4"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 0 2 2h13"/>',
+    wrong: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>',
+    chart: '<path d="M4 20V11M10 20V4M16 20v-6M2 20h20"/>',
+    flame: '<path d="M12 3c1 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-8z"/>',
+    volume: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+    ear: '<path d="M6 9a6 6 0 1 1 12 0c0 3-2 4-3 6s-1 4-4 4a3 3 0 0 1-3-3"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0"/>',
+    keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
+    chevronL: '<path d="m15 6-6 6 6 6"/>',
+    play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
+    tap: '<path d="M9 11V5a2 2 0 1 1 4 0v6"/><path d="M13 11l4 1 3 3v3a4 4 0 0 1-4 4h-4a4 4 0 0 1-3-1.3L5 16a2 2 0 0 1 3-2.6l1 1.1"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5M5 21h14"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+    spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+  };
+  function icon(name, size) {
+    var s = size || 20;
+    return '<svg class="ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || "") + "</svg>";
+  }
+  function esc(s) { return D.esc(s); }
+  function bar(pct, cls) {
+    pct = Math.max(0, Math.min(100, pct || 0));
+    return '<div class="bar ' + (cls || "") + '"><i style="width:' + pct + '%"></i></div>';
+  }
+  function pctOf(a, b) { return b ? Math.round(a / b * 100) : 0; }
+
+  /* ---------------- Toast / Modal ---------------- */
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(App.toastTimer);
+    App.toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1900);
+  }
+  function showConfirm(opts) {
+    App.modal = opts;
+    modalRoot.innerHTML =
+      '<div class="modal-mask" id="modal-mask">' +
+        '<div class="modal" role="dialog" aria-modal="true">' +
+          '<h3 class="modal-title">' + esc(opts.title || "请确认") + "</h3>" +
+          '<p class="modal-text">' + esc(opts.text || "") + "</p>" +
+          '<div class="modal-actions">' +
+            '<button class="btn btn-secondary" data-action="modal-cancel">取消</button>' +
+            '<button class="btn ' + (opts.danger ? "btn-danger" : "btn-primary") + '" data-action="modal-ok">' + esc(opts.ok || "确定") + "</button>" +
+          "</div>" +
+        "</div>" +
+      "</div>";
+  }
+  function closeModal() {
+    App.modal = null;
+    modalRoot.innerHTML = "";
+  }
+
+  /* ---------------- 通用片段 ---------------- */
+  function topbar(route) {
+    var stats = D.getStats();
+    var links = [
+      { k: "home", to: "#/", label: "首页" },
+      { k: "memorize", to: "#/memorize", label: "墨墨背词" },
+      { k: "practice", to: "#/practice", label: "听写练习" },
+      { k: "exam", to: "#/exam", label: "模拟考试" },
+      { k: "grammar", to: "#/grammar", label: "语法 13 章" },
+      { k: "wrong", to: "#/wrong", label: "错题本" },
+      { k: "stats", to: "#/stats", label: "统计" }
+    ];
+    var active = route.name;
+    if (active === "home") active = "home";
+    return '<header class="topbar"><div class="topbar-in">' +
+      '<a class="brand" href="#/"><span class="brand-mark">1</span><span class="brand-name">德语一号</span></a>' +
+      '<nav class="topnav" aria-label="主导航">' +
+        links.map(function (l) {
+          return '<a class="topnav-link ' + (active === l.k ? "on" : "") + '" href="' + l.to + '">' + l.label + "</a>";
+        }).join("") +
+      "</nav>" +
+      '<div class="topbar-right"><a class="streak-chip" href="#/stats" title="连续学习天数">' + icon("flame", 16) + "<b>" + stats.streak + "</b></a></div>" +
+      "</div></header>";
+  }
+  function bottomnav(route) {
+    var items = [
+      { k: "home", to: "#/", label: "首页", ic: "home" },
+      { k: "memorize", to: "#/memorize", label: "背词", ic: "cards" },
+      { k: "practice", to: "#/practice", label: "听写", ic: "headphones" },
+      { k: "grammar", to: "#/grammar", label: "语法", ic: "book" },
+      { k: "stats", to: "#/stats", label: "统计", ic: "chart" }
+    ];
+    var active = route.name;
+    if (active === "exam" || active === "wrong") active = "";
+    return '<nav class="bottomnav" aria-label="底部导航">' +
+      items.map(function (it) {
+        return '<a class="bn-item ' + (active === it.k ? "on" : "") + '" href="' + it.to + '">' + icon(it.ic, 22) + "<span>" + it.label + "</span></a>";
+      }).join("") +
+      "</nav>";
+  }
+  function pageHead(eyebrow, title, sub, right) {
+    return '<div class="page-head"><div>' +
+      (eyebrow ? '<p class="eyebrow">' + eyebrow + "</p>" : "") +
+      '<h1 class="page-title">' + title + "</h1>" +
+      (sub ? '<p class="page-sub">' + sub + "</p>" : "") +
+      "</div>" + (right || "") + "</div>";
+  }
+  function sessionTop(closeAction, pct, idx, total, extra) {
+    return '<div class="session-top">' +
+      '<button class="icon-btn" data-action="' + closeAction + '" aria-label="退出">' + icon("x", 22) + "</button>" +
+      '<div class="session-bar">' + bar(pct) + "</div>" +
+      '<div class="session-count">' + idx + " / " + total + "</div>" +
+      (extra || "") +
+      "</div>";
+  }
+  function scopePills() {
+    var cur = S.settings.scope || "all";
+    var items = [{ v: "all", label: "全部单元" }].concat(D.units.map(function (u) {
+      return { v: "u" + u.unit, label: u.name.replace("预备单元", "预备") };
+    }));
+    return '<div class="pill-row">' + items.map(function (it) {
+      return '<button class="pill ' + (cur === it.v ? "on" : "") + '" data-action="set-scope" data-val="' + it.v + '">' + it.label + "</button>";
+    }).join("") + "</div>";
+  }
+  function countPills(action, opts, current) {
+    return '<div class="pill-row">' + opts.map(function (n) {
+      return '<button class="pill ' + (Number(current) === n ? "on" : "") + '" data-action="' + action + '" data-val="' + n + '">' + n + " 题</button>";
+    }).join("") + "</div>";
+  }
+  function umlautBar(action) {
+    return '<div class="umlaut-bar" aria-label="变音符号快捷输入">' +
+      ["ä", "ö", "ü", "ß"].map(function (c) {
+        return '<button type="button" class="umlaut-btn" data-action="' + action + '" data-val="' + c + '">' + c + "</button>";
+      }).join("") +
+      '<span class="umlaut-tip">也可以写 ae / oe / ue / ss</span></div>';
+  }
+  function feedbackIcon(ok) { return ok ? icon("check", 18) : icon("x", 18); }
+
+  var MODES = {
+    "listen-de": { label: "听音写词", desc: "听德语发音，写出单词或词组", ic: "volume", color: "green" },
+    "listen-zh": { label: "听音写中文", desc: "听德语发音，写出中文意思", ic: "ear", color: "blue" },
+    "zh-de": { label: "看中文写德语", desc: "看中文，写出德语（名词带冠词）", ic: "keyboard", color: "orange" },
+    "mixed": { label: "混合模式", desc: "三种题型随机穿插，更接近实战", ic: "shuffle", color: "purple" }
+  };
+  function modeLabel(m) { return (MODES[m] || {}).label || m; }
+
+  /* ---------------- 路由 ---------------- */
+  function getRoute() {
+    var h = (location.hash || "#/").replace(/^#\/?/, "");
+    var parts = h.split("?")[0].split("/").filter(Boolean);
+    return { name: parts[0] || "home", param: parts[1] || null };
+  }
+  function isFocus(route) {
+    if (route.name === "memorize" && App.memo) return true;
+    if (route.name === "practice" && App.practice) return true;
+    if (route.name === "exam" && App.exam) return true;
+    if (route.name === "grammar" && App.gQuiz && App.gQuiz.context === "chapter" && App.gQuiz.chapterId === route.param) return true;
+    if (route.name === "wrong" && App.gQuiz && App.gQuiz.context === "wrong") return true;
+    return false;
+  }
+  function routeView(route) {
+    switch (route.name) {
+      case "home": return renderHome();
+      case "memorize": return App.memo ? renderMemoSession() : renderMemoSetup();
+      case "practice": return App.practice ? renderPracticeSession() : renderPracticeSetup();
+      case "exam": return App.exam ? (App.exam.result ? renderExamResult() : renderExamRunner()) : renderExamSetup();
+      case "grammar":
+        if (route.param) {
+          if (App.gQuiz && App.gQuiz.context === "chapter" && App.gQuiz.chapterId === route.param) return renderGQuiz();
+          return renderGrammarDetail(route.param);
+        }
+        return renderGrammarList();
+      case "wrong":
+        if (App.gQuiz && App.gQuiz.context === "wrong") return renderGQuiz();
+        return renderWrong();
+      case "stats": return renderStats();
+      default: return renderHome();
+    }
+  }
+  function render() {
+    var route = getRoute();
+    var focus = isFocus(route);
+    var view = routeView(route);
+    if (focus) {
+      app.innerHTML = '<div class="focus-shell">' + view + "</div>";
+    } else {
+      app.innerHTML = topbar(route) + '<main class="main">' + view + "</main>" + bottomnav(route);
+    }
+    afterRender(route);
+  }
+  function afterRender(route) {
+    // 听写：自动播放 + 聚焦输入
+    if (route.name === "practice" && App.practice && !App.practice.done && !App.practice.checked) {
+      var pq = App.practice.qs[App.practice.idx];
+      if (pq && (pq.mode === "listen-de" || pq.mode === "listen-zh") && App.practice.playedIdx !== App.practice.idx) {
+        App.practice.playedIdx = App.practice.idx;
+        setTimeout(function () { AM.playWord(pq.wordId); }, 180);
+      }
+      var pi = document.getElementById("practice-input");
+      if (pi) setTimeout(function () { try { pi.focus(); } catch (e) {} }, 60);
+    }
+    // 语法题：聚焦填空
+    if (App.gQuiz && !App.gQuiz.done && !App.gQuiz.checked) {
+      var gi = document.getElementById("gq-input");
+      if (gi) setTimeout(function () { try { gi.focus(); } catch (e) {} }, 60);
+    }
+    // 考试：计时器 & 聚焦
+    if (route.name === "exam" && App.exam && !App.exam.result) {
+      startExamTimer();
+      var ei = document.getElementById("exam-input");
+      if (ei) setTimeout(function () { try { ei.focus(); } catch (e) {} }, 60);
+    }
+  }
+
+  /* ---------------- 首页 ---------------- */
+  function unitColors(n) {
+    return ["#58cc02", "#0071e3", "#ff9500", "#8e6cf4", "#00b8a9", "#ff2d55"][(n - 1) % 6];
+  }
+  function renderHome() {
+    var stats = D.getStats();
+    var scope = S.settings.scope || "all";
+    var mc = D.memoCounts(scope);
+    var todayA = (S.daily[D.todayKey()] || {}).a || 0;
+    var goal = S.settings.dailyNew || 20;
+    var allMc = D.memoCounts("all");
+    var startLabel = (allMc.due + allMc.newRemaining > 0) ? "开始今日背词" : "自由复习 20 个";
+    var sampleWord = D.words.filter(function (w) { return w.bare === "Tag"; })[0];
+    var sample = sampleWord ? sampleWord.bare : "Tag";
+
+    var unitsHTML = D.units.map(function (u) {
+      var seen = 0, mastered = 0;
+      u.words.forEach(function (w) {
+        var p = S.vocab[w.id];
+        if (p && p.seen) { seen++; if (p.box >= 4) mastered++; }
+      });
+      var pct = pctOf(seen, u.count);
+      return '<a class="unit-card" href="#/memorize" data-action="open-unit" data-val="u' + u.unit + '" style="--uc:' + unitColors(u.unit) + '">' +
+        '<div class="unit-badge">0' + u.unit + "</div>" +
+        '<div class="unit-body">' +
+          '<div class="unit-name">' + u.name + "</div>" +
+          '<div class="unit-de">' + u.de + " · " + u.count + " 词</div>" +
+          bar(pct, "bar-thin") +
+          '<div class="unit-meta"><span>已学 ' + seen + " / " + u.count + "</span><span>掌握 " + mastered + "</span></div>" +
+        "</div>" +
+        '<span class="unit-chev">' + icon("chevron", 18) + "</span></a>";
+    }).join("");
+
+    var quickHTML =
+      '<a class="quick-card" href="#/practice" data-action="quick-practice" data-val="listen-de"><span class="qc-ic green">' + icon("volume", 22) + "</span><span class=\"qc-title\">听音写词</span><span class=\"qc-sub\">听发音 · 打德语</span></a>" +
+      '<a class="quick-card" href="#/practice" data-action="quick-practice" data-val="listen-zh"><span class="qc-ic blue">' + icon("ear", 22) + "</span><span class=\"qc-title\">听音写中文</span><span class=\"qc-sub\">听发音 · 写意思</span></a>" +
+      '<a class="quick-card" href="#/practice" data-action="quick-practice" data-val="zh-de"><span class="qc-ic orange">' + icon("keyboard", 22) + "</span><span class=\"qc-title\">看中文写德语</span><span class=\"qc-sub\">中 → 德 · 拼写</span></a>" +
+      '<a class="quick-card" href="#/exam"><span class="qc-ic purple">' + icon("exam", 22) + "</span><span class=\"qc-title\">模拟考试</span><span class=\"qc-sub\">混合题型 · 计时</span></a>" +
+      '<a class="quick-card" href="#/practice" data-action="quick-practice" data-val="mixed"><span class="qc-ic teal">' + icon("shuffle", 22) + "</span><span class=\"qc-title\">混合听写</span><span class=\"qc-sub\">三种题型穿插</span></a>" +
+      '<a class="quick-card" href="#/wrong"><span class="qc-ic red">' + icon("wrong", 22) + "</span><span class=\"qc-title\">错题本</span><span class=\"qc-sub\">" + (stats.wrongVocab + stats.wrongGrammar) + " 道待复习</span></a>";
+
+    var gMini = D.grammar.map(function (ch) {
+      var g = S.grammar[ch.id];
+      var done = g && g.done > 0;
+      return '<a class="g-mini ' + (done ? "done" : "") + '" href="#/grammar/' + ch.id + '">' +
+        '<span class="g-mini-no">' + ch.no + "</span>" +
+        '<span class="g-mini-title">' + esc(ch.title) + "</span>" +
+        (done ? '<span class="g-mini-tick">' + icon("check", 12) + "</span>" : "") +
+        "</a>";
+    }).join("");
+
+    return '<section class="hero">' +
+        '<div class="hero-copy">' +
+          '<p class="eyebrow">DEUTSCH EINS · 当代大学德语 1</p>' +
+          '<h1 class="hero-title">德语一号<span class="dot">.</span></h1>' +
+          '<p class="hero-lead">预备单元 ' + D.words.length + ' 词，一点一点拿下。<br>只显示单词的墨墨背词、听音写词、模拟机考，都在这。</p>' +
+          '<div class="hero-cta">' +
+            '<button class="btn btn-primary btn-lg" data-action="start-memo">' + startLabel + "</button>" +
+            '<a class="btn btn-ghost btn-lg" href="#/practice">听写练习 ' + icon("arrow", 18) + "</a>" +
+          "</div>" +
+        "</div>" +
+        '<div class="hero-visual" aria-hidden="true">' +
+          '<div class="flash-stack">' +
+            '<div class="fcard g1"></div><div class="fcard g2"></div>' +
+            '<div class="fcard main"><span class="fc-label">HEUTE</span><span class="fc-word">' + esc(sample) + '</span><span class="fc-hint">轻点卡片显示答案</span></div>' +
+          "</div>" +
+        "</div>" +
+      "</section>" +
+
+      '<section class="today-card">' +
+        '<div class="today-left">' +
+          '<div class="today-eyebrow">' + icon("clock", 15) + " 今日计划</div>" +
+          '<div class="today-num"><b>' + todayA + "</b><span>/ " + goal + " 词</span></div>" +
+          bar(pctOf(Math.min(todayA, goal), goal), "bar-green") +
+          '<div class="today-meta">待复习 ' + allMc.due + " 个 · 可学新词 " + allMc.newRemaining + " 个 · 已掌握 " + stats.mastered + " 个</div>" +
+        "</div>" +
+        '<button class="btn btn-primary" data-action="start-memo">' + (allMc.due + allMc.newRemaining > 0 ? "继续背词" : "自由复习") + "</button>" +
+      "</section>" +
+
+      '<section class="stat-grid">' +
+        '<a class="stat-tile" href="#/stats"><span class="stat-ic green">' + icon("cards", 18) + '</span><b class="stat-num">' + stats.seen + '<i>/' + stats.totalWords + "</i></b><span class=\"stat-label\">已学单词</span></a>" +
+        '<a class="stat-tile" href="#/stats"><span class="stat-ic purple">' + icon("spark", 18) + '</span><b class="stat-num">' + stats.mastered + "</b><span class=\"stat-label\">已掌握</span></a>" +
+        '<a class="stat-tile" href="#/stats"><span class="stat-ic blue">' + icon("check", 18) + '</span><b class="stat-num">' + stats.accuracy + '<i>%</i></b><span class=\"stat-label\">正确率</span></a>' +
+        '<a class="stat-tile" href="#/stats"><span class="stat-ic orange">' + icon("flame", 18) + '</span><b class="stat-num">' + stats.streak + '<i>天</i></b><span class=\"stat-label\">连续学习</span></a>' +
+      "</section>" +
+
+      '<section class="section">' +
+        '<div class="section-head"><div><h2>预备单元</h2><p>六个单元 · ' + D.words.length + " 词 · 按教材顺序</p></div></div>" +
+        '<div class="unit-grid">' + unitsHTML + "</div>" +
+      "</section>" +
+
+      '<section class="section">' +
+        '<div class="section-head"><div><h2>专项练习</h2><p>听、写、考，全部改成主动输出</p></div></div>' +
+        '<div class="quick-grid">' + quickHTML + "</div>" +
+      "</section>" +
+
+      '<section class="section">' +
+        '<div class="section-head"><div><h2>语法 13 章</h2><p>从人称到代副词，按《当代大学德语1》骨架排好</p></div>' +
+        '<a class="link-more" href="#/grammar">全部章节 ' + icon("arrow", 16) + "</a></div>" +
+        '<div class="g-mini-grid">' + gMini + "</div>" +
+        '<div class="g-home-progress">' + bar(pctOf(stats.grammarDone, 13), "bar-thin") + "<span>已练 " + stats.grammarDone + " / 13 章</span></div>" +
+      "</section>";
+  }
+
+  /* ---------------- 墨墨背词 ---------------- */
+  function goRoute(hash) {
+    if (location.hash === hash || (hash === "#/" && (location.hash === "" || location.hash === "#"))) render();
+    else location.hash = hash;
+  }
+  function startMemo() {
+    var scope = S.settings.scope || "all";
+    var q = D.buildMemorizeQueue(scope);
+    if (!q.ids.length) { toast("这个范围还没有单词"); return; }
+    App.memo = { scope: scope, queue: q.ids, idx: 0, flipped: false, results: { know: 0, fuzzy: 0, unknown: 0 }, free: q.free, repeat: {}, done: false };
+    goRoute("#/memorize");
+  }
+  function renderMemoSetup() {
+    var scope = S.settings.scope || "all";
+    var mc = D.memoCounts(scope);
+    var hasTask = mc.due + mc.newRemaining > 0;
+    var dn = S.settings.dailyNew || 20;
+    return pageHead("MEMORIZE", "墨墨背词", "卡片正面只有一个单词，点开后才有完整形式和中文。") +
+      '<div class="panel">' +
+        '<div class="panel-label">学习范围</div>' + scopePills() +
+        '<div class="memo-overview">' +
+          '<div class="mo-item"><b>' + mc.due + "</b><span>待复习</span></div>" +
+          '<div class="mo-item"><b>' + mc.newRemaining + "</b><span>今日新词</span></div>" +
+          '<div class="mo-item"><b>' + mc.seen + "</b><span>已学</span></div>" +
+          '<div class="mo-item"><b>' + mc.mastered + "</b><span>已掌握</span></div>" +
+        "</div>" +
+        '<div class="setting-row"><label>每日新词</label><select data-setting="dailyNew">' +
+          [10, 20, 30, 40].map(function (n) { return '<option value="' + n + '" ' + (dn === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") +
+        "</select></div>" +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="start-memo">' + (hasTask ? "开始背词（" + Math.min(S.settings.sessionSize || 20, mc.due + mc.newRemaining) + " 词）" : "自由复习 20 词") + "</button>" +
+        '<p class="hint-line">键盘：空格翻面 · 1 不认识 · 2 模糊 · 3 认识 · L 听发音</p>' +
+      "</div>" +
+      '<div class="info-strip">' + icon("spark", 18) + "<div><b>怎么算「认识」？</b>认识 → 间隔 1/2/4/7/15 天复习；模糊 → 12 小时后再见；不认识 → 排到队尾，稍后重来。</div></div>";
+  }
+  function renderMemoSession() {
+    var m = App.memo;
+    if (m.done) return renderMemoSummary();
+    var w = D.byId[m.queue[m.idx]];
+    if (!w) { m.done = true; return renderMemoSummary(); }
+    var pct = pctOf(m.idx, m.queue.length);
+    return sessionTop("close-memo", pct, m.idx + 1, m.queue.length) +
+      '<div class="memo-wrap">' +
+        (m.free ? '<div class="session-note">今日任务已完成，正在自由复习</div>' : "") +
+        '<button class="memo-card ' + (m.flipped ? "is-flipped" : "") + '" data-action="flip-card" aria-label="翻面">' +
+          (m.flipped
+            ? '<div class="memo-back">' +
+                (w.de !== w.bare ? '<div class="memo-label">完整形式</div><div class="memo-full">' + esc(w.de) + "</div>" : "") +
+                (w.pluralFull ? '<div class="memo-plural">复数 ' + esc(w.pluralFull) + (w.pluralRaw ? "（" + esc(w.pluralRaw) + "）" : "") + "</div>" : "") +
+                '<div class="memo-zh">' + esc(w.zh) + "</div>" +
+                '<div class="memo-meta">' + esc(w.pos) + (w.gender ? " · " + esc(w.gender) : "") + (w.article ? " · " + esc(w.article) : "") + "</div>" +
+                '<div class="memo-audio-hint">' + icon("volume", 14) + " 再点卡片可重听</div>" +
+              "</div>"
+            : '<span class="memo-bare">' + esc(w.bare) + '</span><span class="memo-tap">' + icon("tap", 16) + " 轻点显示答案</span>") +
+        "</button>" +
+        (m.flipped
+          ? '<div class="rate-row">' +
+              '<button class="rate-btn unknown" data-action="rate-word" data-val="unknown"><span class="rate-key">1</span>不认识</button>' +
+              '<button class="rate-btn fuzzy" data-action="rate-word" data-val="fuzzy"><span class="rate-key">2</span>模糊</button>' +
+              '<button class="rate-btn know" data-action="rate-word" data-val="know"><span class="rate-key">3</span>认识</button>' +
+            "</div>"
+          : '<p class="memo-tip">' + (m.free ? "凭印象回想它的完整形式和意思" : "先在心里回想，再点卡片核对") + "</p>") +
+      "</div>";
+  }
+  function flipMemo() {
+    var m = App.memo; if (!m || m.done) return;
+    var id = m.queue[m.idx];
+    if (!m.flipped) { m.flipped = true; AM.playWord(id); }
+    else { AM.playWord(id); }
+    render();
+  }
+  function rateMemo(rating) {
+    var m = App.memo; if (!m || m.done || !m.flipped) return;
+    var id = m.queue[m.idx];
+    D.rateWord(id, rating);
+    m.results[rating] = (m.results[rating] || 0) + 1;
+    if (rating === "unknown") {
+      m.repeat[id] = (m.repeat[id] || 0) + 1;
+      if (m.repeat[id] <= 1) m.queue.push(id);
+    }
+    m.idx++;
+    m.flipped = false;
+    if (m.idx >= m.queue.length) m.done = true;
+    render();
+  }
+  function renderMemoSummary() {
+    var r = App.memo.results;
+    var total = r.know + r.fuzzy + r.unknown;
+    return '<div class="result-wrap">' +
+      '<div class="result-badge good">' + icon("spark", 30) + "</div>" +
+      "<h2>这一组完成了</h2>" +
+      '<div class="memo-summary-nums">' +
+        "<div><b>" + r.know + "</b><span>认识</span></div>" +
+        "<div><b>" + r.fuzzy + "</b><span>模糊</span></div>" +
+        "<div><b>" + r.unknown + "</b><span>不认识</span></div>" +
+      "</div>" +
+      '<p class="result-note">共复习 ' + total + " 次。不认识的词已排到队尾重来一遍，之后会更快再见到它们。</p>" +
+      '<div class="result-actions">' +
+        '<button class="btn btn-primary btn-lg" data-action="memo-again">再来一组</button>' +
+        '<a class="btn btn-secondary btn-lg" href="#/practice">去听写</a>' +
+        '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>' +
+      "</div></div>";
+  }
+
+  /* ---------------- 听写练习 ---------------- */
+  function renderPracticeSetup() {
+    var mode = S.settings.mode || "listen-de";
+    var cnt = S.settings.practiceCount || 10;
+    var wrongN = Object.keys(S.wrongVocab).length;
+    var cards = Object.keys(MODES).map(function (k) {
+      var m = MODES[k];
+      return '<button class="mode-card ' + (mode === k ? "on" : "") + '" data-action="set-practice-mode" data-val="' + k + '">' +
+        '<span class="mode-ic ' + m.color + '">' + icon(m.ic, 22) + "</span>" +
+        '<span class="mode-body"><b>' + m.label + "</b><span>" + m.desc + "</span></span>" +
+        '<span class="mode-radio">' + (mode === k ? icon("check", 14) : "") + "</span>" +
+      "</button>";
+    }).join("");
+    return pageHead("DICTATION", "听写练习", "没有了四选一：听发音或看中文，自己把词打出来。") +
+      '<div class="mode-grid">' + cards + "</div>" +
+      '<div class="panel">' +
+        '<div class="panel-label">练习范围</div>' + scopePills() +
+        '<div class="panel-label">题量</div>' + countPills("set-practice-count", [10, 20, 30], cnt) +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice">开始听写</button>' +
+        (wrongN ? '<button class="btn btn-secondary btn-block" data-action="start-practice-wrong">只练错题（' + wrongN + " 个）</button>" : "") +
+      "</div>" +
+      '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点不敏感；ä/ö/ü/ß 可以写成 ae/oe/ue/ss；名词带冠词更完整，只写单词也算对并提醒补冠词。</div></div>";
+  }
+  function startPracticeSession(cfg) {
+    // cfg: {mode, count, ids, wrongOnly}
+    var ids = cfg.ids || D.getScopeWords(cfg.scope || S.settings.scope).map(function (w) { return w.id; });
+    var qs = D.buildPracticeQuestions(ids, cfg.mode, cfg.count || 10);
+    if (!qs.length) { toast("这个范围暂时没有适合这种题型的词"); return; }
+    App.lastPractice = { mode: cfg.mode, count: cfg.count || 10, ids: ids, wrongOnly: !!cfg.wrongOnly };
+    App.practice = { qs: qs, idx: 0, input: "", checked: null, correct: 0, wrongList: [], wrongOnly: !!cfg.wrongOnly, startTime: Date.now(), hint: false, playedIdx: -1, done: false };
+    goRoute("#/practice");
+  }
+  function startPracticeWrong() {
+    var ids = Object.keys(S.wrongVocab);
+    if (!ids.length) { toast("词汇错题本是空的"); return; }
+    startPracticeSession({ mode: "mixed", count: ids.length, ids: ids, wrongOnly: true });
+  }
+  function renderPracticeSession() {
+    var st = App.practice;
+    if (st.done) return renderPracticeSummary();
+    var q = st.qs[st.idx];
+    var w = D.byId[q.wordId];
+    if (!w) { st.done = true; return renderPracticeSummary(); }
+    var meta = MODES[q.mode];
+    var isZhInput = q.mode === "listen-zh";
+    var pct = pctOf(st.idx, st.qs.length);
+    var prompt;
+    if (q.mode === "zh-de") {
+      prompt = '<div class="prompt-zh">' + esc(w.zh) + '</div><div class="prompt-hint">写出德语 · 名词请带冠词</div>';
+    } else {
+      prompt = '<button class="audio-orb" data-action="play-word" data-id="' + w.id + '" aria-label="播放发音">' + icon("volume", 34) + "</button>" +
+        '<div class="prompt-hint">' + (q.mode === "listen-de" ? "听发音，写出德语" : "听发音，写出中文意思") + "</div>";
+    }
+    var hintHTML = "";
+    if (st.hint) {
+      if (isZhInput) {
+        var zh = (w.zh || "").replace(/^[（(]/, "");
+        hintHTML = '<div class="hint-box">首字「' + esc(zh.charAt(0)) + "」· 共 " + zh.length + " 个字符</div>";
+      } else if (w.kind === "noun") {
+        hintHTML = '<div class="hint-box">首字母「' + esc(w.bare.charAt(0)) + "」· 共 " + w.bare.length + " 个字母 · 名词（" + esc(w.gender || "") + "，" + esc(w.article || "") + "）</div>";
+      } else {
+        var parts = w.bare.split(/\s+/);
+        hintHTML = parts.length > 1
+          ? '<div class="hint-box">共 ' + parts.length + " 个词 · 以「" + esc(w.bare.charAt(0)) + "」开头</div>"
+          : '<div class="hint-box">首字母「' + esc(w.bare.charAt(0)) + "」· 共 " + w.bare.length + " 个字母 · " + esc(w.pos) + "</div>";
+      }
+    }
+    var inputArea = '<div class="input-wrap">' +
+        '<input id="practice-input" class="big-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ' +
+          'lang="' + (isZhInput ? "zh-CN" : "de") + '" placeholder="' + (isZhInput ? "输入中文意思…" : "输入德语…") + '" value="' + esc(st.input) + '" ' + (st.checked ? "disabled" : "") + ">" +
+        (isZhInput ? "" : umlautBar("umlaut-practice")) +
+      "</div>" +
+      '<div class="hint-row">' +
+        '<button class="link-btn" data-action="show-hint" ' + (st.hint ? "disabled" : "") + ">" + (st.hint ? "已显示提示" : "给点提示") + "</button>" +
+        "<span class=\"hint-mode\">" + meta.label + " · " + esc(w.unitName) + "</span>" +
+      "</div>" + hintHTML;
+
+    var actions;
+    if (!st.checked) {
+      actions = '<div class="quiz-actions">' +
+        '<button class="btn btn-ghost" data-action="skip-practice">不会，看答案</button>' +
+        '<button class="btn btn-primary btn-lg" data-action="check-practice">检查</button>' +
+      "</div>";
+    } else {
+      var fb = st.checked;
+      var your = fb.your || "（空）";
+      var mainAnswer = q.mode === "listen-zh" ? w.zh : w.de;
+      var subLine = q.mode === "listen-zh" ? w.de + (w.pluralFull ? " · " + w.pluralFull : "") : w.zh + (w.pluralFull ? " · 复数 " + w.pluralFull : "");
+      actions = '<div class="feedback ' + (fb.ok ? "ok" : "bad") + '">' +
+          '<div class="fb-head">' + feedbackIcon(fb.ok) + "<b>" + (fb.ok ? "答对了！" : (fb.skipped ? "跳过 · 记住它" : "答错了")) + "</b></div>" +
+          (fb.ok ? "" : '<div class="fb-row"><span>你的答案</span><b class="fb-your">' + esc(your) + "</b></div>") +
+          '<div class="fb-row"><span>正确答案</span><b class="fb-answer">' + esc(mainAnswer) + "</b></div>" +
+          '<div class="fb-row"><span>释义 / 形式</span><b>' + esc(subLine) + "</b></div>" +
+          (fb.note ? '<div class="fb-note">' + esc(fb.note) + "</div>" : "") +
+          '<div class="fb-note">词性：' + esc(w.pos) + (w.gender ? " · " + esc(w.gender) : "") + (w.article ? " · 冠词 " + esc(w.article) : "") + "</div>" +
+        "</div>" +
+        '<div class="quiz-actions"><button class="btn btn-primary btn-lg btn-block" data-action="next-practice">' + (st.idx + 1 >= st.qs.length ? "查看结果" : "下一题") + " " + icon("arrow", 18) + "</button></div>";
+    }
+    return sessionTop("close-practice", pct, st.idx + 1, st.qs.length, '<button class="icon-btn" data-action="toggle-rate" title="语速">' + (AM.getRate() < 0.88 ? "0.8×" : "1×") + "</button>") +
+      '<div class="quiz-wrap">' +
+        '<div class="quiz-card">' +
+          '<div class="quiz-kicker"><span class="chip chip-' + meta.color + '">' + meta.label + '</span><span class="quiz-unit">' + esc(w.unitName) + "</span></div>" +
+          '<div class="quiz-prompt">' + prompt + "</div>" +
+          inputArea +
+          actions +
+        "</div>" +
+      "</div>";
+  }
+  function checkPractice() {
+    var st = App.practice; if (!st || st.checked || st.done) return;
+    var q = st.qs[st.idx]; var w = D.byId[q.wordId];
+    var res = q.mode === "listen-zh" ? D.gradeZh(w, st.input) : D.gradeGerman(w, st.input);
+    if (res.empty) { toast("先写点什么吧"); return; }
+    st.checked = { ok: !!res.ok, note: res.note || "", your: st.input };
+    if (res.ok) {
+      st.correct++;
+      if (st.wrongOnly) D.removeWrongVocab(w.id);
+    } else {
+      D.addWrongVocab(w.id, q.mode);
+      st.wrongList.push({ wordId: w.id, mode: q.mode, your: st.input, skipped: false });
+    }
+    D.recordDaily(!!res.ok);
+    render();
+  }
+  function skipPractice() {
+    var st = App.practice; if (!st || st.checked || st.done) return;
+    var q = st.qs[st.idx]; var w = D.byId[q.wordId];
+    st.checked = { ok: false, note: "先记住完整形式，待会儿还会再考你。", your: "", skipped: true };
+    D.addWrongVocab(w.id, q.mode);
+    st.wrongList.push({ wordId: w.id, mode: q.mode, your: "", skipped: true });
+    D.recordDaily(false);
+    render();
+  }
+  function nextPractice() {
+    var st = App.practice; if (!st) return;
+    if (st.idx + 1 >= st.qs.length) { st.done = true; render(); return; }
+    st.idx++; st.input = ""; st.checked = null; st.hint = false;
+    render();
+  }
+  function renderPracticeSummary() {
+    var st = App.practice;
+    var total = st.qs.length;
+    var acc = pctOf(st.correct, total);
+    var sec = (Date.now() - st.startTime) / 1000;
+    var wrongItems = st.wrongList.map(function (it) {
+      var w = D.byId[it.wordId];
+      return '<div class="review-row bad">' +
+        '<div class="review-main"><div class="review-de">' + esc(w.de) + '</div><div class="review-zh">' + esc(w.zh) + "</div></div>" +
+        '<div class="review-side"><span class="chip chip-gray">' + modeLabel(it.mode) + "</span>" +
+        (it.skipped ? '<span class="review-your">跳过</span>' : (it.your ? '<span class="review-your">你写：' + esc(it.your) + "</span>" : "")) + "</div></div>";
+    }).join("");
+    var canWrong = st.wrongList.length > 0;
+    return '<div class="result-wrap">' +
+      '<div class="result-badge ' + (acc >= 80 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
+      "<h2>听写完成</h2>" +
+      '<div class="result-score-line"><b>' + st.correct + "</b><span>/ " + total + " 题答对</span></div>" +
+      '<div class="result-meta">正确率 ' + acc + "% · 用时 " + D.fmtTime(sec) + "</div>" +
+      (canWrong ? '<div class="review-list"><div class="review-title">这次错的（' + st.wrongList.length + "）</div>" + wrongItems + "</div>" : '<p class="result-note">全对，太强了！换一组继续。</p>') +
+      '<div class="result-actions">' +
+        '<button class="btn btn-primary btn-lg" data-action="practice-again">再来一组</button>' +
+        (canWrong ? '<button class="btn btn-secondary btn-lg" data-action="start-practice-wrong">只练错题</button>' : "") +
+        '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>' +
+      "</div></div>";
+  }
+
+  /* ---------------- 模拟考试 ---------------- */
+  function renderExamSetup() {
+    var cnt = S.settings.examCount || 20;
+    var scope = S.settings.scope || "all";
+    var maxQ = D.getScopeWords(scope).length + D.gQuestions.length;
+    return pageHead("MOCK EXAM", "模拟考试", "计时、答题卡、交卷判分，按机考流程走一遍。") +
+      '<div class="panel">' +
+        '<div class="panel-label">考试范围</div>' + scopePills() +
+        '<div class="panel-label">题量</div>' + countPills("set-exam-count", [20, 40, 60], cnt) +
+        '<div class="exam-mix">' +
+          '<div class="mix-item"><span class="mix-dot green"></span><b>约 60%</b> 词汇听写（听音写词 / 听音写中文 / 看中文写德语）</div>' +
+          '<div class="mix-item"><span class="mix-dot purple"></span><b>约 40%</b> 语法题（选择 / 填空，来自 13 章语法）</div>' +
+        "</div>" +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="start-exam">开始考试（' + Math.min(cnt, maxQ) + " 题）</button>" +
+      "</div>" +
+      '<div class="info-strip">' + icon("clock", 18) + "<div><b>考试规则：</b>作答时看不到对错；可随时切题、看答题卡；交卷后立刻出分、逐题解析，错题自动进错题本。</div></div>";
+  }
+  function startExam(scope, count) {
+    scope = scope || S.settings.scope || "all";
+    count = count || S.settings.examCount || 20;
+    var qs = D.buildExamQuestions(scope, count);
+    if (!qs.length) { toast("没有可考的题目"); return; }
+    App.lastExam = { scope: scope, count: count };
+    App.exam = { qs: qs, idx: 0, answers: new Array(qs.length).fill(null), startTime: Date.now(), timerId: null, submitted: false, result: null, scope: scope };
+    App.sheetOpen = false;
+    goRoute("#/exam");
+  }
+  function clearExamTimer() {
+    if (App.exam && App.exam.timerId) { clearInterval(App.exam.timerId); App.exam.timerId = null; }
+  }
+  function startExamTimer() {
+    if (!App.exam || App.exam.timerId) return;
+    App.exam.timerId = setInterval(function () {
+      if (!App.exam || App.exam.result) { clearExamTimer(); return; }
+      var el = document.getElementById("exam-timer");
+      if (el) el.textContent = D.fmtTime((Date.now() - App.exam.startTime) / 1000);
+    }, 500);
+  }
+  function examQuestionHTML() {
+    var ex = App.exam; var q = ex.qs[ex.idx]; var ans = ex.answers[ex.idx];
+    if (q.kind === "vocab") {
+      var w = D.byId[q.wordId];
+      var isZh = q.mode === "listen-zh";
+      var prompt = q.mode === "zh-de"
+        ? '<div class="prompt-zh">' + esc(w.zh) + "</div>"
+        : '<button class="audio-orb" data-action="play-word" data-id="' + w.id + '" aria-label="播放发音">' + icon("volume", 32) + "</button>";
+      var hint = q.mode === "zh-de" ? "写出德语 · 名词请带冠词" : (q.mode === "listen-de" ? "听发音，写出德语" : "听发音，写出中文意思");
+      return '<div class="quiz-kicker"><span class="chip chip-' + MODES[q.mode].color + '">' + modeLabel(q.mode) + '</span><span class="quiz-unit">词汇 · ' + esc(w.unitName) + "</span></div>" +
+        '<div class="exam-prompt">' + prompt + '<div class="prompt-hint">' + hint + "</div></div>" +
+        '<input id="exam-input" class="big-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="' + (isZh ? "zh-CN" : "de") + '" placeholder="' + (isZh ? "输入中文意思…" : "输入德语…") + '" value="' + esc(ans == null ? "" : ans) + '">' +
+        (isZh ? "" : umlautBar("umlaut-exam"));
+    }
+    var gq = D.gQById[q.qid];
+    var ch = D.gById[gq.chapterId];
+    var kicker = '<div class="quiz-kicker"><span class="chip chip-purple">语法 · ' + ch.no + " " + esc(ch.title) + "</span></div>";
+    if (gq.type === "choice") {
+      return kicker + '<div class="exam-q-text">' + esc(gq.q) + "</div>" +
+        '<div class="options">' + gq.options.map(function (o, i) {
+          return '<button class="option ' + (ans === i ? "selected" : "") + '" data-action="exam-option" data-val="' + i + '"><span class="opt-key">' + "ABCD"[i] + "</span><span>" + esc(o) + "</span></button>";
+        }).join("") + "</div>";
+    }
+    return kicker + '<div class="exam-q-text">' + esc(gq.q) + "</div>" +
+      '<input id="exam-input" class="big-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="de" placeholder="填入正确的词…" value="' + esc(ans == null ? "" : ans) + '">' +
+      umlautBar("umlaut-exam");
+  }
+  function renderExamRunner() {
+    var ex = App.exam;
+    var total = ex.qs.length;
+    var answered = ex.answers.filter(function (a) { return a !== null && a !== "" && a !== undefined; }).length;
+    var sheet = ex.qs.map(function (q, i) {
+      var cls = i === ex.idx ? "current" : ((ex.answers[i] !== null && ex.answers[i] !== "") ? "answered" : "");
+      return '<button class="sheet-num ' + cls + '" data-action="exam-jump" data-val="' + i + '">' + (i + 1) + "</button>";
+    }).join("");
+    return '<div class="session-top">' +
+        '<button class="icon-btn" data-action="close-exam" aria-label="退出考试">' + icon("x", 22) + "</button>" +
+        '<div class="session-bar">' + bar(pctOf(ex.idx, total)) + "</div>" +
+        '<div class="exam-top-right"><span class="exam-timer" id="exam-timer">' + D.fmtTime((Date.now() - ex.startTime) / 1000) + "</span>" +
+        '<button class="icon-btn only-mobile" data-action="toggle-sheet" aria-label="答题卡">' + icon("grid", 20) + "</button></div>" +
+      "</div>" +
+      '<div class="exam-layout">' +
+        '<div class="exam-main">' +
+          '<div class="exam-progress-line"><span>第 ' + (ex.idx + 1) + " / " + total + " 题</span><span>已答 " + answered + " 题</span></div>" +
+          '<div class="card exam-card">' + examQuestionHTML() + "</div>" +
+          '<div class="exam-nav">' +
+            '<button class="btn btn-secondary" data-action="exam-prev" ' + (ex.idx === 0 ? "disabled" : "") + ">" + icon("chevronL", 16) + " 上一题</button>" +
+            (ex.idx + 1 < total
+              ? '<button class="btn btn-primary" data-action="exam-next">下一题 ' + icon("chevron", 16) + "</button>"
+              : '<button class="btn btn-primary" data-action="exam-submit">检查并交卷</button>') +
+          "</div>" +
+        "</div>" +
+        '<aside class="exam-sheet ' + (App.sheetOpen ? "open" : "") + '">' +
+          '<div class="sheet-head"><b>答题卡</b><span>' + answered + " / " + total + "</span></div>" +
+          '<div class="sheet-grid">' + sheet + "</div>" +
+          '<div class="sheet-legend"><span><i class="lg answered"></i>已答</span><span><i class="lg current"></i>当前</span><span><i class="lg"></i>未答</span></div>' +
+          '<button class="btn btn-primary btn-block" data-action="exam-submit">交卷</button>' +
+        "</aside>" +
+      "</div>";
+  }
+  function finishExam() {
+    var ex = App.exam; if (!ex || ex.result) return;
+    clearExamTimer();
+    var correct = 0, wrongs = [], vTotal = 0, vCorrect = 0, gTotal = 0, gCorrect = 0;
+    ex.qs.forEach(function (q, i) {
+      var ans = ex.answers[i];
+      if (q.kind === "vocab") {
+        vTotal++;
+        var w = D.byId[q.wordId];
+        var res = q.mode === "listen-zh" ? D.gradeZh(w, ans || "") : D.gradeGerman(w, ans || "");
+        var ok = !!res.ok;
+        if (ok) { vCorrect++; correct++; } else {
+          D.addWrongVocab(w.id, q.mode);
+          wrongs.push({ kind: "vocab", label: modeLabel(q.mode) + " · " + w.de, q: q.mode === "listen-zh" ? "听音写中文（" + w.speak + "）" : (q.mode === "zh-de" ? w.zh : "听音写词"), your: ans || "（未答）", answer: q.mode === "listen-zh" ? w.zh : w.de, extra: w.zh + (w.pluralFull ? " · 复数 " + w.pluralFull : ""), exp: res.note || "" });
+        }
+        D.recordDaily(ok);
+      } else {
+        gTotal++;
+        var gq = D.gQById[q.qid];
+        var ok2, your, answerText;
+        if (gq.type === "choice") {
+          ok2 = ans === gq.a;
+          your = (ans == null) ? "（未答）" : gq.options[ans];
+          answerText = gq.options[gq.a];
+        } else {
+          ok2 = D.gradeFill(ans || "", gq.a);
+          your = ans || "（未答）";
+          answerText = gq.a.join(" / ");
+        }
+        if (ok2) { gCorrect++; correct++; } else {
+          D.addWrongGrammar(gq.id);
+          wrongs.push({ kind: "grammar", label: "语法 · " + gq.chapterNo + " " + gq.chapterTitle, q: gq.q, your: your, answer: answerText, exp: gq.exp });
+        }
+        D.recordDaily(ok2);
+      }
+    });
+    var total = ex.qs.length;
+    var score = Math.round(correct / total * 100);
+    ex.result = { correct: correct, total: total, score: score, wrongs: wrongs, vTotal: vTotal, vCorrect: vCorrect, gTotal: gTotal, gCorrect: gCorrect, time: (Date.now() - ex.startTime) / 1000 };
+    S.exams.unshift({ date: Date.now(), score: score, correct: correct, total: total, scope: ex.scope });
+    S.exams = S.exams.slice(0, 12);
+    D.save();
+    render();
+  }
+  function renderExamResult() {
+    var ex = App.exam; var r = ex.result;
+    var wrongHTML = r.wrongs.map(function (it) {
+      return '<div class="review-row bad">' +
+        '<div class="review-top"><span class="chip ' + (it.kind === "vocab" ? "chip-green" : "chip-purple") + '">' + esc(it.label) + "</span></div>" +
+        '<div class="review-q">' + esc(it.q) + "</div>" +
+        '<div class="fb-row"><span>你的答案</span><b class="fb-your">' + esc(it.your) + "</b></div>" +
+        '<div class="fb-row"><span>正确答案</span><b class="fb-answer">' + esc(it.answer) + "</b></div>" +
+        (it.extra ? '<div class="fb-note">' + esc(it.extra) + "</div>" : "") +
+        (it.exp ? '<div class="fb-note">解析：' + esc(it.exp) + "</div>" : "") +
+      "</div>";
+    }).join("");
+    return '<div class="result-wrap wide">' +
+      '<div class="result-badge ' + (r.score >= 60 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
+      "<h2>考试结束</h2>" +
+      '<div class="result-score"><b>' + r.score + "</b><span>分</span></div>" +
+      '<div class="result-meta">答对 ' + r.correct + " / " + r.total + " · 用时 " + D.fmtTime(r.time) + " · " + (r.score >= 60 ? "及格" : "未及格") + "</div>" +
+      '<div class="breakdown">' +
+        '<div class="bd-item"><span>词汇听写</span><b>' + r.vCorrect + " / " + r.vTotal + "</b>" + bar(pctOf(r.vCorrect, r.vTotal), "bar-thin") + "</div>" +
+        '<div class="bd-item"><span>语法题</span><b>' + r.gCorrect + " / " + r.gTotal + "</b>" + bar(pctOf(r.gCorrect, r.gTotal), "bar-thin") + "</div>" +
+      "</div>" +
+      (r.wrongs.length ? '<div class="review-list"><div class="review-title">错题回顾（' + r.wrongs.length + "）</div>" + wrongHTML + "</div>" : '<p class="result-note">满分！这一套卷子没有错题。</p>') +
+      '<div class="result-actions">' +
+        '<button class="btn btn-primary btn-lg" data-action="exam-again">再考一次</button>' +
+        '<button class="btn btn-secondary btn-lg" data-action="exit-home">回首页</button>' +
+      "</div></div>";
+  }
+
+  /* ---------------- 语法 ---------------- */
+  function renderGrammarList() {
+    var stats = D.getStats();
+    var cards = D.grammar.map(function (ch, i) {
+      var g = S.grammar[ch.id];
+      var done = g && g.done > 0;
+      var color = unitColors(i + 1);
+      return '<a class="g-card" href="#/grammar/' + ch.id + '" style="--gc:' + color + '">' +
+        '<span class="g-card-no">' + ch.no + "</span>" +
+        '<div class="g-card-body"><div class="g-card-title">' + esc(ch.title) + '</div><div class="g-card-de">' + esc(ch.de) + "</div><p>" + esc(ch.summary) + "</p>" +
+        '<div class="g-card-foot">' + (done ? '<span class="g-best">' + icon("check", 13) + " 最佳 " + g.best + " / " + g.bestTotal + "</span><span>练过 " + g.done + " 次</span>" : '<span class="g-todo">未练习 · ' + ch.questions.length + " 题</span>") + "</div></div>" +
+      "</a>";
+    }).join("");
+    return pageHead("GRAMMAR", "语法 13 章", "按《当代大学德语1》的语法骨架排好，每章先讲后练。", '<div class="head-progress"><b>' + stats.grammarDone + " / 13</b><span>章已练</span></div>") +
+      '<div class="g-grid">' + cards + "</div>";
+  }
+  function renderSections(ch) {
+    return (ch.sections || []).map(function (s) {
+      if (s.type === "p") return '<p class="g-p">' + s.html + "</p>";
+      if (s.type === "list") return '<ul class="g-list">' + (s.items || []).map(function (it) { return "<li>" + it + "</li>"; }).join("") + "</ul>";
+      if (s.type === "table") {
+        return '<div class="g-table-wrap">' + (s.title ? '<div class="g-table-title">' + esc(s.title) + "</div>" : "") +
+          '<div class="table-scroll"><table class="g-table"><thead><tr>' + s.head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
+          s.rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") +
+          "</tbody></table></div></div>";
+      }
+      if (s.type === "examples") {
+        return '<div class="g-examples"><div class="g-ex-title">' + icon("volume", 16) + " 例句（点喇叭听发音）</div>" +
+          s.items.map(function (it, i) {
+            return '<div class="g-ex">' +
+              '<button class="play-btn" data-action="play-example" data-chapter="' + ch.id + '" data-idx="' + i + '" data-text="' + esc(it.de) + '" aria-label="播放">' + icon("volume", 18) + "</button>" +
+              '<div class="g-ex-text"><div class="g-ex-de">' + esc(it.de) + '</div><div class="g-ex-zh">' + esc(it.zh) + "</div></div></div>";
+          }).join("") + "</div>";
+      }
+      if (s.type === "tip") {
+        return '<div class="g-tip"><div class="g-tip-title">' + icon("spark", 16) + " " + esc(s.title || "易错提醒") + '</div><div class="g-tip-body">' + s.html + "</div></div>";
+      }
+      return "";
+    }).join("");
+  }
+  function renderGrammarDetail(id) {
+    var ch = D.gById[id];
+    if (!ch) return pageHead("GRAMMAR", "没找到这一章", "") + '<a class="btn btn-secondary" href="#/grammar">返回语法目录</a>';
+    var g = S.grammar[ch.id];
+    var done = g && g.done > 0;
+    return '<a class="back-link" href="#/grammar">' + icon("chevronL", 16) + " 语法目录</a>" +
+      '<div class="g-hero" style="--gc:' + unitColors(parseInt(ch.no, 10)) + '">' +
+        '<div class="g-hero-no">' + ch.no + "</div>" +
+        '<div><h1>' + esc(ch.title) + '</h1><div class="g-hero-de">' + esc(ch.de) + "</div><p>" + esc(ch.summary) + "</p></div>" +
+      "</div>" +
+      '<article class="g-article">' + renderSections(ch) + "</article>" +
+      '<div class="g-practice-cta">' +
+        "<div><b>专项练习 · " + ch.questions.length + " 题</b><span>" + (done ? "上次最佳 " + g.best + " / " + g.bestTotal + " · 已练 " + g.done + " 次" : "选择题 + 填空题，做完立刻出解析") + "</span></div>" +
+        '<button class="btn btn-primary btn-lg" data-action="start-g-quiz" data-id="' + ch.id + '">开始练习</button>' +
+      "</div>" +
+      '<div class="g-pager">' + pagerLinks(ch) + "</div>";
+  }
+  function pagerLinks(ch) {
+    var idx = D.grammar.indexOf(ch);
+    var prev = D.grammar[idx - 1], next = D.grammar[idx + 1];
+    return (prev ? '<a class="btn btn-secondary" href="#/grammar/' + prev.id + '">' + icon("chevronL", 16) + " " + prev.no + " " + esc(prev.title) + "</a>" : "<span></span>") +
+      (next ? '<a class="btn btn-secondary" href="#/grammar/' + next.id + '">' + next.no + " " + esc(next.title) + " " + icon("chevron", 16) + "</a>" : "<span></span>");
+  }
+
+  function startGQuiz(context, chapterId, questions, title) {
+    var qs;
+    if (context === "chapter") {
+      var ch = D.gById[chapterId];
+      qs = D.shuffle((questions || ch.questions).slice());
+    } else {
+      var ids = Object.keys(S.wrongGrammar);
+      qs = D.shuffle(ids.map(function (id) { return D.gQById[id]; }).filter(Boolean));
+      if (!qs.length) { toast("语法错题本是空的"); render(); return; }
+    }
+    App.gQuiz = { context: context, chapterId: chapterId, title: title || "", questions: qs, idx: 0, selected: null, input: "", checked: null, correct: 0, wrongList: [], done: false, startTime: Date.now() };
+    goRoute(context === "chapter" ? "#/grammar/" + chapterId : "#/wrong");
+  }
+  function renderGQuiz() {
+    var g = App.gQuiz;
+    if (g.done) return renderGQuizSummary();
+    var q = g.questions[g.idx];
+    if (!q) { g.done = true; return renderGQuizSummary(); }
+    var ch = D.gById[q.chapterId];
+    var gTitle = g.context === "chapter" ? ch.no + " " + ch.title : "语法错题重练";
+    var pct = pctOf(g.idx, g.questions.length);
+    var inputHTML;
+    if (q.type === "choice") {
+      inputHTML = '<div class="options">' + q.options.map(function (o, i) {
+        var cls = g.checked ? (i === q.a ? "correct" : (g.selected === i ? "wrong" : "")) : (g.selected === i ? "selected" : "");
+        return '<button class="option ' + cls + '" data-action="gq-option" data-val="' + i + '" ' + (g.checked ? "disabled" : "") + '><span class="opt-key">' + "ABCD"[i] + "</span><span>" + esc(o) + "</span>" + (g.checked && i === q.a ? '<span class="opt-mark">' + icon("check", 16) + "</span>" : "") + "</button>";
+      }).join("") + "</div>";
+    } else {
+      inputHTML = '<div class="input-wrap"><input id="gq-input" class="big-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="de" placeholder="填入正确的词…" value="' + esc(g.input) + '" ' + (g.checked ? "disabled" : "") + ">" + umlautBar("umlaut-gq") + "</div>";
+    }
+    var actions;
+    if (!g.checked) {
+      actions = '<div class="quiz-actions"><button class="btn btn-primary btn-lg btn-block" data-action="gq-check" ' + (q.type === "choice" && g.selected == null ? "disabled" : "") + ">检查答案</button></div>";
+    } else {
+      var c = g.checked;
+      actions = '<div class="feedback ' + (c.ok ? "ok" : "bad") + '">' +
+          '<div class="fb-head">' + feedbackIcon(c.ok) + "<b>" + (c.ok ? "答对了！" : "答错了") + "</b></div>" +
+          (c.ok ? "" : '<div class="fb-row"><span>你的答案</span><b class="fb-your">' + esc(c.your) + "</b></div>") +
+          '<div class="fb-row"><span>正确答案</span><b class="fb-answer">' + esc(c.answer) + "</b></div>" +
+          '<div class="fb-note">解析：' + esc(q.exp) + "</div>" +
+        "</div>" +
+        '<div class="quiz-actions"><button class="btn btn-primary btn-lg btn-block" data-action="gq-next">' + (g.idx + 1 >= g.questions.length ? "查看结果" : "下一题") + " " + icon("arrow", 18) + "</button></div>";
+    }
+    return sessionTop("gq-close", pct, g.idx + 1, g.questions.length, '<span class="quiz-chapter-tag">' + esc(gTitle) + "</span>") +
+      '<div class="quiz-wrap"><div class="quiz-card">' +
+        '<div class="quiz-kicker"><span class="chip chip-purple">' + (g.context === "chapter" ? ch.no + " " + esc(ch.title) : "错题重练") + '</span><span class="quiz-unit">' + (q.type === "choice" ? "选择题" : "填空题") + "</span></div>" +
+        '<div class="quiz-q-text">' + esc(q.q) + "</div>" +
+        inputHTML + actions +
+      "</div></div>";
+  }
+  function checkGQuiz() {
+    var g = App.gQuiz; if (!g || g.checked || g.done) return;
+    var q = g.questions[g.idx];
+    var ok, your, answer;
+    if (q.type === "choice") {
+      if (g.selected == null) { toast("先选一个选项"); return; }
+      ok = g.selected === q.a;
+      your = q.options[g.selected];
+      answer = q.options[q.a];
+    } else {
+      if (!D.foldDe(g.input)) { toast("先填写答案"); return; }
+      ok = D.gradeFill(g.input, q.a);
+      your = g.input;
+      answer = q.a.join(" / ");
+    }
+    g.checked = { ok: ok, your: your, answer: answer };
+    if (ok) {
+      g.correct++;
+      if (g.context === "wrong") D.removeWrongGrammar(q.id);
+    } else {
+      D.addWrongGrammar(q.id);
+      g.wrongList.push({ q: q, your: your, answer: answer });
+    }
+    D.recordDaily(ok);
+    render();
+  }
+  function nextGQuiz() {
+    var g = App.gQuiz; if (!g) return;
+    if (g.idx + 1 >= g.questions.length) {
+      g.done = true;
+      if (g.context === "chapter") D.recordGrammar(g.chapterId, g.correct, g.questions.length);
+      render();
+      return;
+    }
+    g.idx++; g.selected = null; g.input = ""; g.checked = null;
+    render();
+  }
+  function renderGQuizSummary() {
+    var g = App.gQuiz;
+    var total = g.questions.length;
+    var acc = pctOf(g.correct, total);
+    var ch = g.context === "chapter" ? D.gById[g.chapterId] : null;
+    var wrongHTML = g.wrongList.map(function (it) {
+      return '<div class="review-row bad">' +
+        '<div class="review-q">' + esc(it.q.q) + "</div>" +
+        '<div class="fb-row"><span>你的答案</span><b class="fb-your">' + esc(it.your) + "</b></div>" +
+        '<div class="fb-row"><span>正确答案</span><b class="fb-answer">' + esc(it.answer) + "</b></div>" +
+        '<div class="fb-note">解析：' + esc(it.q.exp) + "</div></div>";
+    }).join("");
+    var nextBtn = "";
+    if (ch) {
+      var idx = D.grammar.indexOf(ch);
+      var next = D.grammar[idx + 1];
+      if (next) nextBtn = '<a class="btn btn-primary btn-lg" href="#/grammar/' + next.id + '" data-action="gq-close-to" data-to="#/grammar/' + next.id + '">下一章：' + next.no + " " + esc(next.title) + "</a>";
+    }
+    return '<div class="result-wrap">' +
+      '<div class="result-badge ' + (acc >= 80 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
+      "<h2>" + (g.context === "chapter" ? "本章练习完成" : "语法错题重练完成") + "</h2>" +
+      '<div class="result-score-line"><b>' + g.correct + "</b><span>/ " + total + " 题正确</span></div>" +
+      '<div class="result-meta">正确率 ' + acc + "%" + (ch ? " · 最佳成绩会记录在语法页" : "") + "</div>" +
+      (wrongHTML ? '<div class="review-list"><div class="review-title">还错的（' + g.wrongList.length + "）</div>" + wrongHTML + "</div>" : '<p class="result-note">全对！这一章稳了。</p>') +
+      '<div class="result-actions">' +
+        '<button class="btn btn-primary btn-lg" data-action="gq-again">再练一次</button>' +
+        nextBtn +
+        '<button class="btn btn-secondary btn-lg" data-action="gq-close">' + (g.context === "chapter" ? "返回本章" : "返回错题本") + "</button>" +
+      "</div></div>";
+  }
+
+  /* ---------------- 错题本 ---------------- */
+  function renderWrong() {
+    var tab = App.wrongTab || "vocab";
+    var vIds = Object.keys(S.wrongVocab);
+    var gIds = Object.keys(S.wrongGrammar);
+    var vHTML, gHTML;
+    if (vIds.length) {
+      vIds.sort(function (a, b) { return S.wrongVocab[b].last - S.wrongVocab[a].last; });
+      vHTML = '<div class="wrong-toolbar"><button class="btn btn-primary" data-action="start-practice-wrong">重练词汇错题（' + vIds.length + "）</button>" +
+        '<button class="btn btn-ghost danger" data-action="clear-wrong-vocab">清空</button></div>' +
+        '<div class="wrong-list">' + vIds.map(function (id) {
+          var w = D.byId[id]; var e = S.wrongVocab[id];
+          if (!w) return "";
+          return '<div class="wrong-row">' +
+            '<div class="wrong-main"><div class="wrong-de">' + esc(w.de) + '</div><div class="wrong-zh">' + esc(w.zh) + "</div></div>" +
+            '<div class="wrong-side"><span class="wrong-count">错 ' + e.count + " 次</span>" +
+            '<button class="icon-btn sm" data-action="remove-wrong-vocab" data-id="' + id + '" aria-label="移除">' + icon("trash", 16) + "</button></div></div>";
+        }).join("") + "</div>";
+    } else {
+      vHTML = emptyState("错题本是空的", "听写和背词里答错、不认识的词会自动出现在这里。");
+    }
+    if (gIds.length) {
+      gIds.sort(function (a, b) { return S.wrongGrammar[b].last - S.wrongGrammar[a].last; });
+      gHTML = '<div class="wrong-toolbar"><button class="btn btn-primary" data-action="start-wrong-grammar">重练语法错题（' + gIds.length + "）</button>" +
+        '<button class="btn btn-ghost danger" data-action="clear-wrong-grammar">清空</button></div>' +
+        '<div class="wrong-list">' + gIds.map(function (qid) {
+          var q = D.gQById[qid]; var e = S.wrongGrammar[qid];
+          if (!q) return "";
+          var ch = D.gById[q.chapterId];
+          return '<div class="wrong-row">' +
+            '<div class="wrong-main"><div class="wrong-tag"><span class="chip chip-purple">' + ch.no + " " + esc(ch.title) + '</span></div><div class="wrong-de small">' + esc(q.q) + "</div></div>" +
+            '<div class="wrong-side"><span class="wrong-count">错 ' + e.count + " 次</span>" +
+            '<button class="icon-btn sm" data-action="remove-wrong-grammar" data-id="' + qid + '" aria-label="移除">' + icon("trash", 16) + "</button></div></div>";
+        }).join("") + "</div>";
+    } else {
+      gHTML = emptyState("没有语法错题", "语法专项练习里答错的题会自动收进来。");
+    }
+    return pageHead("MISTAKES", "错题本", "答错的词和语法题都会自动进来，重练答对就移出。") +
+      '<div class="seg">' +
+        '<button class="seg-btn ' + (tab === "vocab" ? "on" : "") + '" data-action="wrong-tab" data-val="vocab">词汇错题 <i>' + vIds.length + "</i></button>" +
+        '<button class="seg-btn ' + (tab === "grammar" ? "on" : "") + '" data-action="wrong-tab" data-val="grammar">语法错题 <i>' + gIds.length + "</i></button>" +
+      "</div>" +
+      (tab === "vocab" ? vHTML : gHTML);
+  }
+  function emptyState(title, sub) {
+    return '<div class="empty-state"><div class="empty-ic">' + icon("spark", 26) + "</div><b>" + title + "</b><p>" + sub + "</p></div>";
+  }
+
+  /* ---------------- 统计与设置 ---------------- */
+  function renderStats() {
+    var st = D.getStats();
+    var days = D.lastNDays(14);
+    var maxA = 1;
+    days.forEach(function (d) { maxA = Math.max(maxA, (S.daily[d.key] || {}).a || 0); });
+    var chart = days.map(function (d) {
+      var a = (S.daily[d.key] || {}).a || 0;
+      var h = a ? Math.max(8, Math.round(a / maxA * 100)) : 3;
+      return '<div class="act-col" title="' + d.key + "：答 " + a + ' 题"><div class="act-wrap"><div class="act-bar ' + (a ? "has" : "") + '" style="height:' + h + '%"></div></div><span class="act-label">' + d.date.getDate() + "</span></div>";
+    }).join("");
+    var units = D.units.map(function (u) {
+      var seen = 0, mastered = 0;
+      u.words.forEach(function (w) { var p = S.vocab[w.id]; if (p && p.seen) { seen++; if (p.box >= 4) mastered++; } });
+      return '<div class="stat-unit-row" style="--uc:' + unitColors(u.unit) + '">' +
+        '<span class="sur-name">' + u.name + '</span><div class="sur-bar">' + bar(pctOf(seen, u.count), "bar-thin") + '</div><span class="sur-num">' + seen + " / " + u.count + "</span></div>";
+    }).join("");
+    var gRows = D.grammar.map(function (ch) {
+      var g = S.grammar[ch.id];
+      var done = g && g.done > 0;
+      return '<a class="stat-g-row" href="#/grammar/' + ch.id + '"><span class="sg-no">' + ch.no + '</span><span class="sg-title">' + esc(ch.title) + '</span><span class="sg-score">' + (done ? g.best + " / " + g.bestTotal : "—") + "</span></a>";
+    }).join("");
+    var exams = (S.exams || []).length ? '<div class="panel"><div class="panel-label">模拟考试记录</div><div class="exam-history">' + S.exams.map(function (e) {
+      var d = new Date(e.date);
+      return '<div class="eh-row"><span>' + (d.getMonth() + 1) + "/" + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + '</span><span>' + D.scopeLabel(e.scope) + '</span><b class="' + (e.score >= 60 ? "ok" : "bad") + '">' + e.score + " 分</b></div>";
+    }).join("") + "</div></div>" : "";
+    var accLabel = st.totalAnswered ? st.accuracy + "%" : "—";
+    return pageHead("STATS", "统计与设置", "进度只存在这个浏览器里，记得偶尔导出备份。") +
+      '<div class="stat-grid">' +
+        '<div class="stat-tile"><span class="stat-ic green">' + icon("check", 18) + '</span><b class="stat-num">' + st.totalAnswered + '</b><span class="stat-label">累计答题</span></div>' +
+        '<div class="stat-tile"><span class="stat-ic blue">' + icon("spark", 18) + '</span><b class="stat-num">' + accLabel + '</b><span class="stat-label">总正确率</span></div>' +
+        '<div class="stat-tile"><span class="stat-ic orange">' + icon("flame", 18) + '</span><b class="stat-num">' + st.streak + '<i>天</i></b><span class="stat-label">连续学习</span></div>' +
+        '<div class="stat-tile"><span class="stat-ic purple">' + icon("clock", 18) + '</span><b class="stat-num">' + st.studyDays + '<i>天</i></b><span class="stat-label">学习天数</span></div>' +
+      "</div>" +
+      '<div class="panel"><div class="panel-label">最近 14 天答题量</div><div class="act-chart">' + chart + "</div></div>" +
+      '<div class="panel"><div class="panel-label">各单元进度</div><div class="stat-units">' + units + "</div></div>" +
+      '<div class="panel"><div class="panel-label">语法 13 章最佳成绩</div><div class="stat-g-list">' + gRows + "</div></div>" +
+      exams +
+      '<div class="panel"><div class="panel-label">学习设置</div>' +
+        '<div class="setting-row"><label>每日新词</label><select data-setting="dailyNew">' + [10, 20, 30, 40].map(function (n) { return '<option value="' + n + '" ' + (S.settings.dailyNew === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") + "</select></div>" +
+        '<div class="setting-row"><label>每轮背词数量</label><select data-setting="sessionSize">' + [10, 20, 30].map(function (n) { return '<option value="' + n + '" ' + (S.settings.sessionSize === n ? "selected" : "") + ">" + n + " 词</option>"; }).join("") + "</select></div>" +
+        '<div class="setting-row"><label>听写默认题量</label><select data-setting="practiceCount">' + [10, 20, 30].map(function (n) { return '<option value="' + n + '" ' + (S.settings.practiceCount === n ? "selected" : "") + ">" + n + " 题</option>"; }).join("") + "</select></div>" +
+        '<div class="setting-row"><label>默认语速</label><select data-setting="rate">' +
+          '<option value="0.8" ' + (S.settings.rate == 0.8 ? "selected" : "") + ">0.8× 慢速</option>" +
+          '<option value="0.9" ' + (S.settings.rate == 0.9 ? "selected" : "") + ">0.9× 适中</option>" +
+          '<option value="1" ' + (S.settings.rate == 1 ? "selected" : "") + ">1.0× 正常</option>" +
+        "</select></div>" +
+      "</div>" +
+      '<div class="panel"><div class="panel-label">数据备份</div>' +
+        '<div class="backup-row">' +
+          '<button class="btn btn-secondary" data-action="export-data">' + icon("download", 16) + " 导出备份</button>" +
+          '<button class="btn btn-secondary" data-action="import-data">' + icon("upload", 16) + " 导入备份</button>" +
+          '<button class="btn btn-ghost danger" data-action="reset-data">重置全部进度</button>' +
+        "</div>" +
+        '<input type="file" id="import-file" accept="application/json,.json" hidden>' +
+        '<p class="hint-line">导出文件包含全部学习进度与错题；换设备时导入即可恢复。</p>' +
+      "</div>";
+  }
+  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+
+  /* ---------------- 交互：输入与翻面 ---------------- */
+  function insertChar(inputId, ch, onSet) {
+    var inp = document.getElementById(inputId);
+    if (!inp || inp.disabled) return;
+    var s = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+    var e = inp.selectionEnd == null ? s : inp.selectionEnd;
+    inp.value = inp.value.slice(0, s) + ch + inp.value.slice(e);
+    try { inp.focus(); inp.setSelectionRange(s + ch.length, s + ch.length); } catch (err) {}
+    if (onSet) onSet(inp.value);
+  }
+  function exportData() {
+    var blob = new Blob([JSON.stringify(S, null, 1)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "deyu1-backup-" + D.todayKey() + ".json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast("已导出备份");
+  }
+  function handleImportFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var obj = JSON.parse(String(reader.result));
+        if (!obj || obj.v !== 1) throw new Error("bad");
+        obj.settings = Object.assign({ dailyNew: 20, sessionSize: 20, practiceCount: 10, examCount: 20, scope: "all", mode: "listen-de", rate: 0.9 }, obj.settings || {});
+        obj.vocab = obj.vocab || {}; obj.wrongVocab = obj.wrongVocab || {}; obj.wrongGrammar = obj.wrongGrammar || {};
+        obj.grammar = obj.grammar || {}; obj.daily = obj.daily || {}; obj.exams = obj.exams || [];
+        D.state = obj; S = D.state; D.save();
+        AM.setRate(Number(S.settings.rate) || 0.9);
+        App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null;
+        clearExamTimer();
+        render();
+        toast("备份已导入");
+      } catch (e) { toast("文件格式不对，导入失败"); }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------------- 点击事件代理 ---------------- */
+  function handleAction(action, el) {
+    var val = el.getAttribute("data-val");
+    var id = el.getAttribute("data-id");
+    switch (action) {
+      case "open-unit":
+        S.settings.scope = val; D.save(); return;
+      case "quick-practice":
+        S.settings.mode = val; D.save(); return;
+      case "set-scope":
+        S.settings.scope = val; D.save(); render(); return;
+      case "set-practice-mode":
+        S.settings.mode = val; D.save(); render(); return;
+      case "set-practice-count":
+        S.settings.practiceCount = Number(val); D.save(); render(); return;
+      case "set-exam-count":
+        S.settings.examCount = Number(val); D.save(); render(); return;
+
+      case "start-memo": startMemo(); return;
+      case "flip-card": flipMemo(); return;
+      case "rate-word": rateMemo(val); return;
+      case "close-memo": App.memo = null; render(); return;
+      case "memo-again": App.memo = null; startMemo(); return;
+
+      case "start-practice": startPracticeSession({ mode: S.settings.mode || "listen-de", count: S.settings.practiceCount || 10, scope: S.settings.scope || "all" }); return;
+      case "start-practice-wrong": startPracticeWrong(); return;
+      case "close-practice": App.practice = null; render(); return;
+      case "practice-again":
+        if (App.lastPractice && !App.lastPractice.wrongOnly) startPracticeSession({ mode: App.lastPractice.mode, count: App.lastPractice.count, ids: App.lastPractice.ids });
+        else startPracticeSession({ mode: S.settings.mode || "listen-de", count: S.settings.practiceCount || 10, scope: S.settings.scope || "all" });
+        return;
+      case "show-hint": if (App.practice) { App.practice.hint = true; render(); } return;
+      case "check-practice": checkPractice(); return;
+      case "skip-practice": skipPractice(); return;
+      case "next-practice": nextPractice(); return;
+      case "toggle-rate":
+        var nr = AM.getRate() < 0.88 ? 0.9 : 0.8; AM.setRate(nr); render(); return;
+      case "umlaut-practice":
+        insertChar("practice-input", val, function (v) { if (App.practice) App.practice.input = v; });
+        return;
+      case "umlaut-gq":
+        insertChar("gq-input", val, function (v) { if (App.gQuiz) App.gQuiz.input = v; });
+        return;
+      case "umlaut-exam":
+        insertChar("exam-input", val, function (v) { if (App.exam) App.exam.answers[App.exam.idx] = v; });
+        return;
+      case "play-word": AM.playWord(id); return;
+      case "play-example": AM.playExample(el.getAttribute("data-chapter"), Number(el.getAttribute("data-idx")), el.getAttribute("data-text")); return;
+
+      case "start-exam": startExam(S.settings.scope || "all", S.settings.examCount || 20); return;
+      case "close-exam": clearExamTimer(); App.exam = null; render(); return;
+      case "exam-again":
+        if (App.lastExam) { clearExamTimer(); startExam(App.lastExam.scope, App.lastExam.count); }
+        return;
+      case "exam-option":
+        if (App.exam) { App.exam.answers[App.exam.idx] = Number(val); render(); }
+        return;
+      case "exam-prev": if (App.exam && App.exam.idx > 0) { App.exam.idx--; render(); } return;
+      case "exam-next": if (App.exam && App.exam.idx + 1 < App.exam.qs.length) { App.exam.idx++; render(); } return;
+      case "exam-jump": if (App.exam) { App.exam.idx = Number(val); App.sheetOpen = false; render(); } return;
+      case "toggle-sheet": App.sheetOpen = !App.sheetOpen; render(); return;
+      case "exam-submit": {
+        if (!App.exam) return;
+        var unanswered = App.exam.answers.filter(function (a) { return a === null || a === "" || a === undefined; }).length;
+        if (unanswered > 0) {
+          showConfirm({ title: "还有 " + unanswered + " 题没答", text: "确定现在交卷吗？未答的题会算错。", ok: "交卷", danger: true, onOk: finishExam });
+        } else finishExam();
+        return;
+      }
+
+      case "start-g-quiz": startGQuiz("chapter", id); return;
+      case "gq-option":
+        if (App.gQuiz && !App.gQuiz.checked) { App.gQuiz.selected = Number(val); render(); }
+        return;
+      case "gq-check": checkGQuiz(); return;
+      case "gq-next": nextGQuiz(); return;
+      case "gq-close": App.gQuiz = null; render(); return;
+      case "gq-close-to": App.gQuiz = null; location.hash = el.getAttribute("data-to"); return;
+      case "gq-again": {
+        if (!App.gQuiz) return;
+        var ctx = App.gQuiz.context, cid = App.gQuiz.chapterId;
+        App.gQuiz = null;
+        startGQuiz(ctx, cid);
+        return;
+      }
+
+      case "start-wrong-grammar": startGQuiz("wrong", null); return;
+      case "wrong-tab": App.wrongTab = val; render(); return;
+      case "remove-wrong-vocab": D.removeWrongVocab(id); render(); return;
+      case "remove-wrong-grammar": D.removeWrongGrammar(id); render(); return;
+      case "clear-wrong-vocab":
+        showConfirm({ title: "清空词汇错题？", text: "清空后无法恢复（学习进度不受影响）。", ok: "清空", danger: true, onOk: function () { S.wrongVocab = {}; D.save(); render(); } });
+        return;
+      case "clear-wrong-grammar":
+        showConfirm({ title: "清空语法错题？", text: "清空后无法恢复（语法最佳成绩不受影响）。", ok: "清空", danger: true, onOk: function () { S.wrongGrammar = {}; D.save(); render(); } });
+        return;
+
+      case "export-data": exportData(); return;
+      case "import-data": { var fi = document.getElementById("import-file"); if (fi) fi.click(); return; }
+      case "reset-data":
+        showConfirm({ title: "重置全部进度？", text: "所有背词记录、错题、语法成绩都会被清空，且无法恢复。", ok: "重置", danger: true, onOk: function () {
+          D.resetState(); S = D.state; D.save();
+          App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null; clearExamTimer();
+          AM.setRate(Number(S.settings.rate) || 0.9);
+          render(); toast("已重置");
+        } });
+        return;
+
+      case "exit-home":
+        App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null; clearExamTimer();
+        if (location.hash === "#/" || location.hash === "") render(); else location.hash = "#/";
+        return;
+      case "modal-cancel": closeModal(); return;
+      case "modal-ok": {
+        var m = App.modal; closeModal();
+        if (m && typeof m.onOk === "function") m.onOk();
+        return;
+      }
+    }
+  }
+
+  app.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-action]");
+    if (!el) return;
+    var action = el.getAttribute("data-action");
+    // 链接类动作不阻止默认跳转
+    if (action === "open-unit" || action === "quick-practice") {
+      handleAction(action, el);
+      return;
+    }
+    e.preventDefault();
+    handleAction(action, el);
+  });
+  modalRoot.addEventListener("click", function (e) {
+    if (e.target && e.target.id === "modal-mask") { closeModal(); return; }
+    var el = e.target.closest("[data-action]");
+    if (el) handleAction(el.getAttribute("data-action"), el);
+  });
+  app.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === "practice-input" && App.practice) App.practice.input = t.value;
+    else if (t.id === "gq-input" && App.gQuiz) App.gQuiz.input = t.value;
+    else if (t.id === "exam-input" && App.exam) App.exam.answers[App.exam.idx] = t.value;
+  });
+  app.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t) return;
+    if (t.id === "import-file") { handleImportFile(t.files && t.files[0]); return; }
+    var key = t.getAttribute("data-setting");
+    if (!key) return;
+    var v = t.value;
+    if (key === "dailyNew" || key === "sessionSize" || key === "practiceCount" || key === "examCount") v = Number(v);
+    if (key === "rate") { v = Number(v); AM.setRate(v); }
+    S.settings[key] = v;
+    D.save();
+    toast("已保存");
+    if (key !== "rate") render();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { if (App.modal) { closeModal(); return; } }
+    var tag = (e.target && e.target.tagName) || "";
+    var inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    // 墨墨背词快捷键
+    if (App.memo && getRoute().name === "memorize" && !App.memo.done) {
+      if (e.key === " " && !inField) { e.preventDefault(); if (!App.memo.flipped) flipMemo(); else AM.playWord(App.memo.queue[App.memo.idx]); return; }
+      if (App.memo.flipped && (e.key === "1" || e.key === "2" || e.key === "3") && !inField) {
+        e.preventDefault();
+        rateMemo(e.key === "1" ? "unknown" : (e.key === "2" ? "fuzzy" : "know"));
+        return;
+      }
+      if ((e.key === "l" || e.key === "L") && !inField) { AM.playWord(App.memo.queue[App.memo.idx]); return; }
+    }
+    // 听写：回车 检查 / 下一题
+    if (App.practice && getRoute().name === "practice" && !App.practice.done) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!App.practice.checked) checkPractice(); else nextPractice();
+        return;
+      }
+    }
+    // 语法题：回车
+    if (App.gQuiz && !App.gQuiz.done && (getRoute().name === "grammar" || getRoute().name === "wrong")) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!App.gQuiz.checked) checkGQuiz(); else nextGQuiz();
+        return;
+      }
+    }
+  });
+
+  window.addEventListener("hashchange", function () {
+    if (getRoute().name !== "exam" && App.exam && App.exam.timerId) clearExamTimer();
+    render();
+    window.scrollTo(0, 0);
+  });
+
+  // 初始化
+  AM.setRate(Number(S.settings.rate) || 0.9);
+  if (!location.hash) location.replace("#/");
+  render();
+})();

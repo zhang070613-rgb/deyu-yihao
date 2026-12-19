@@ -3,7 +3,13 @@
 面向《当代大学德语 1》预备单元（Vorkurs 1–6，246 词）的个人德语学习站。
 纯静态 HTML / CSS / JS，无后端、无构建、可离线使用，设计走极简 Apple / Duolingo 路线。
 
-在线访问：**https://zhang070613-rgb.github.io/deyu-yihao/**
+在线访问：
+
+- **国内直连（推荐，不用梯子）：https://deyu-yihao.netlify.app/**
+- GitHub Pages 备用：https://zhang070613-rgb.github.io/deyu-yihao/
+
+> 两份是同一套静态文件。更新时：`python tools/deploy_netlify.py`（推 Netlify）+ `git push origin main`（推 GitHub Pages）。
+> Netlify site：`deyu-yihao`，site_id `337edbc6-a177-4a58-ad42-6760ea126b3e`，已设 Public、已关 Netlify 角标。
 
 ## 功能
 
@@ -63,7 +69,7 @@ python tools/build_vocab.py          # 重新生成 js/data/words.js
 python tools/build_audio.py          # 只给新词补 mp3（已存在的自动跳过）
 ```
 
-3. 推送到 `main`，GitHub Pages 自动更新。
+3. 发布更新：`python tools/deploy_netlify.py`（国内直连 Netlify）；再 `git add -A && git commit -m "..." && git push origin main`（GitHub Pages 备用）。
 
 ## 更新语法 / 题库
 

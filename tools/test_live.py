@@ -1,7 +1,7 @@
 import asyncio, os
 from playwright.async_api import async_playwright
 
-URL = "https://zhang070613-rgb.github.io/deyu-yihao/"
+URL = os.environ.get("SITE_URL", "https://deyu-yihao.netlify.app/")
 OUT = os.path.join(os.environ.get("TEMP", "."), "deyu_shots")
 
 
