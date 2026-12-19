@@ -617,6 +617,21 @@
       doneFlag: target > 0 ? done >= target : done > 0
     };
   };
+  // 某个单元在某个题型下的题量统计（给默写页展示，数字必须自洽：词+句=总题数，可练+跳过=总题数）
+  NS.unitStats = function (scope, mode) {
+    var pool = NS.getScopeWords(scope);
+    var total = pool.length, words = 0, sentences = 0, placeholder = 0, longSent = 0, skipped = 0, usable = 0;
+    var typingMode = (mode === "listen-de" || mode === "zh-de");
+    pool.forEach(function (w) {
+      var isSent = /\s/.test(w.bare || "");
+      if (isSent) sentences++; else words++;
+      if (w.placeholder) placeholder++;
+      if (!w.placeholder && !w.short) longSent++;
+      var skip = !!w.placeholder || (typingMode && !w.short);
+      if (skip) skipped++; else usable++;
+    });
+    return { total: total, words: words, sentences: sentences, placeholder: placeholder, longSent: longSent, skipped: skipped, usable: usable, typingMode: typingMode };
+  };
   NS.recordPractice = function (correct) {
     var k = NS.todayKey();
     var all = NS.state.practiceDaily || (NS.state.practiceDaily = {});
@@ -642,7 +657,8 @@
     return mode;
   };
   NS.buildPracticeQuestions = function (ids, mode, count) {
-    var pool = NS.words.filter(function (w) { return ids.indexOf(w.id) >= 0; });
+    // 所有题型都不出占位句（带 X / ... 的句型）；听音写词 / 看中文写德语再跳过超长句
+    var pool = NS.words.filter(function (w) { return ids.indexOf(w.id) >= 0 && !w.placeholder; });
     var out = [];
     if (mode === "mixed") {
       NS.shuffle(pool).forEach(function (w) {
@@ -650,7 +666,7 @@
         if (m) out.push({ wordId: w.id, mode: m });
       });
     } else {
-      var fit = pool.filter(function (w) { return mode === "listen-zh" ? true : w.short; });
+      var fit = mode === "listen-zh" ? pool : pool.filter(function (w) { return w.short; });
       out = NS.shuffle(fit).map(function (w) { return { wordId: w.id, mode: mode }; });
     }
     return out.slice(0, Math.min(count || 20, out.length));

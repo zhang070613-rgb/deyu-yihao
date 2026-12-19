@@ -685,13 +685,64 @@
       checkinHTML +
       "</div>";
   }
+  function unitStatsHTML(scope, mode) {
+    var us = D.unitStats(scope, mode);
+    var label = (MODES[mode] || {}).label || mode;
+    var skipParts = [];
+    if (us.placeholder) skipParts.push("带 X / … 占位符的句型 " + us.placeholder + " 条");
+    if (us.typingMode && us.longSent) skipParts.push("超长句 " + us.longSent + " 条");
+    var skipText = us.skipped
+      ? "需跳过 " + us.skipped + " 题（" + skipParts.join(" · ") + "）"
+      : "全部可默写，无需跳过";
+    var extra = (!us.typingMode && us.longSent)
+      ? "「" + label + "」连超长句也能练（会随机考整句意思/听写）"
+      : "「" + label + "」实际可默写 " + us.usable + " 题";
+    return '<div class="unit-stats">' +
+      '<div class="us-title">' + esc(D.scopeLabel(scope)) + " · 题量统计</div>" +
+      '<div class="us-nums">' +
+        '<div><b>' + us.total + '</b><span>共多少题</span></div>' +
+        '<div><b>' + us.words + '</b><span>单词</span></div>' +
+        '<div><b>' + us.sentences + '</b><span>句子 / 短语</span></div>' +
+        '<div><b>' + us.skipped + '</b><span>需跳过</span></div>' +
+        '<div class="ok"><b>' + us.usable + '</b><span>实际可默写</span></div>' +
+      "</div>" +
+      '<div class="us-note">单词 ' + us.words + " + 句子/短语 " + us.sentences + " = 共 " + us.total + " 题；" + skipText + "；" + extra + "。</div>" +
+      "</div>";
+  }
+  function practiceStartPlan() {
+    var scope = S.settings.scope || "all";
+    var mode = S.settings.mode || "listen-de";
+    var pd = D.practiceToday();
+    var us = D.unitStats(scope, mode);
+    var want = pd.remaining > 0 ? pd.remaining : (pd.target > 0 ? pd.target : 10);
+    var useCnt = Math.max(0, Math.min(want, us.usable));
+    var extraRound = pd.remaining <= 0;
+    return { scope: scope, mode: mode, pd: pd, us: us, want: want, useCnt: useCnt, extraRound: extraRound };
+  }
   function renderPracticeSetup() {
     var mode = S.settings.mode || "listen-de";
-    var cnt = parseInt(S.settings.practiceCount, 10);
-    if (!isFinite(cnt) || cnt < 1) cnt = 10;
     var wrongN = Object.keys(S.wrongVocab).length;
     var pd = D.practiceToday();
     var practiceChecked = D.isPracticeChecked();
+    var plan = practiceStartPlan();
+    var us = plan.us;
+    var useCnt = plan.useCnt;
+    var startLabel;
+    if (useCnt <= 0) {
+      startLabel = "这个单元在当前题型下没有可默写的题";
+    } else if (plan.extraRound) {
+      startLabel = "再练一组（额外 " + useCnt + " 题）";
+    } else if (useCnt < pd.remaining) {
+      startLabel = "开始默写（本轮 " + useCnt + " 题）";
+    } else {
+      startLabel = "开始默写（本轮 " + useCnt + " 题，正好完成今日目标）";
+    }
+    var planNote = "";
+    if (us.usable > 0 && !plan.extraRound && useCnt < pd.remaining) {
+      planNote = '<p class="hint-line">今日还差 ' + pd.remaining + " 题；这个单元在当前题型下只能出 " + us.usable + " 题，本轮先做 " + useCnt + " 题，做完可换单元或题型继续。</p>";
+    } else if (plan.extraRound && useCnt > 0) {
+      planNote = '<p class="hint-line">今日默写目标已完成；想多练可以再来一组，额外练习也会继续累计。</p>';
+    }
     var cards = Object.keys(MODES).map(function (k) {
       var m = MODES[k];
       return '<button class="mode-card ' + (mode === k ? "on" : "") + '" data-action="set-practice-mode" data-val="' + k + '">' +
@@ -700,18 +751,18 @@
         '<span class="mode-radio">' + (mode === k ? icon("check", 14) : "") + "</span>" +
       "</button>";
     }).join("");
-    return pageHead("DICTATION", "听写 · 默写", "先选你要默写的单元 → 再自定义本轮题数 → 开始默写。错题规则和墨墨背词一样：写错要写对两次才算过。") +
+    return pageHead("DICTATION", "听写 · 默写", "设好每日默写题量 → 选单元（会显示该单元题量统计）→ 选题型 → 开始默写。") +
       practiceTodayPanel(pd, practiceChecked) +
       '<div class="panel">' +
-        '<div class="panel-label">① 选择你要默写的单元</div>' + scopePills() +
-        '<div class="panel-label" style="margin-top:22px">② 自定义你要默写的题数</div>' +
-        '<div class="setting-row" style="border-top:0;padding-top:4px"><label>本轮默写题数（自己输入）</label><span class="num-field"><input type="number" class="num-input" data-setting="practiceCount" min="1" max="500" step="1" inputmode="numeric" value="' + cnt + '"><span>题</span></span></div>' +
+        '<div class="panel-label">选择默写单元</div>' + scopePills() +
+        unitStatsHTML(plan.scope, plan.mode) +
       "</div>" +
-      '<div class="panel-label" style="margin:0 0 10px">③ 选择题型</div>' +
+      '<div class="panel-label" style="margin:0 0 10px">选择题型</div>' +
       '<div class="mode-grid">' + cards + "</div>" +
       '<div class="panel">' +
         '<div class="memo-limit-note" style="margin-bottom:14px">' + icon("cards", 16) + "<div><b>错题规则（和墨墨背词一致）：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；这个词会排到队尾，必须再写对 2 次才抵消、进度条才 +1；再错再加 2 次。写对 2 次后才算完成 1 题。今日默写进度达到上方目标后可以打卡。</div></div>" +
-        '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice">开始默写（本轮 ' + cnt + " 题）</button>" +
+        '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice"' + (useCnt <= 0 ? " disabled" : "") + ">" + startLabel + "</button>" +
+        planNote +
         (wrongN ? '<button class="btn btn-secondary btn-block" data-action="start-practice-wrong">只练错题（' + wrongN + " 个）</button>" : "") +
       "</div>" +
       '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点、<b>词与词之间的空格</b>都不敏感（<b>derMann = der Mann</b>，<b>GutenTag = Guten Tag</b>）；但把空格插进单词中间（如 <b>Gu ten</b>、<b>de r Mann</b>）会判错并提示空格位置不对。ä/ö/ü/ß 可写 ae/oe/ue/ss，或按 Alt+A/O/U/S；复数两点 <b>-̈</b> 按 Alt+2。</div></div>";
@@ -1542,7 +1593,12 @@
       case "memo-again": App.memo = null; startMemo(); return;
       case "start-free-review": startFreeReview(); return;
 
-      case "start-practice": startPracticeSession({ mode: S.settings.mode || "listen-de", count: parseInt(S.settings.practiceCount, 10) || 10, scope: S.settings.scope || "all" }); return;
+      case "start-practice": {
+        var plan0 = practiceStartPlan();
+        if (plan0.useCnt <= 0) { toast("这个单元在当前题型下没有可默写的题，换个单元或题型试试"); return; }
+        startPracticeSession({ mode: plan0.mode, count: plan0.useCnt, scope: plan0.scope });
+        return;
+      }
       case "practice-check-in": doPracticeCheckIn(); return;
       case "start-practice-wrong": startPracticeWrong(); return;
       case "close-practice": App.practice = null; render(); return;
