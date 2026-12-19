@@ -257,13 +257,18 @@
     var goal = D.dailyLearn();
     var allMc = D.memoCounts("all");
     var startLabel = (allMc.due + allMc.newRemaining > 0) ? "开始今日学习" : "自由复习 20 个";
-    var todayPlan = allMc.doneToday + allMc.due + allMc.newRemaining;
-    var todayNumHTML = todayPlan > 0
-      ? '<b>' + allMc.doneToday + '</b><span>/ ' + todayPlan + ' 词（今日计划）</span>'
-      : '<b>' + todayA + '</b><span>题练习 · 今日已完成</span>';
-    var todayBarPct = todayPlan > 0 ? pctOf(allMc.doneToday, todayPlan) : (todayA > 0 ? 100 : 0);
     var todayChecked = !!(S.checkins && S.checkins[D.todayKey()]);
     var todayDone = D.isDayDone("all");
+    var todayPlan = todayDone ? Math.max(allMc.doneToday, allMc.dailyLearn) : (allMc.doneToday + allMc.due + allMc.newRemaining);
+    var todayNumHTML = todayDone
+      ? '<b>' + allMc.doneToday + '</b><span>词已完成（每日目标 ' + allMc.dailyLearn + '）</span>'
+      : (todayPlan > 0
+        ? '<b>' + allMc.doneToday + '</b><span>/ ' + todayPlan + ' 词（还差 ' + (todayPlan - allMc.doneToday) + ' 个）</span>'
+        : '<b>' + todayA + '</b><span>题练习 · 今日已完成</span>');
+    var todayBarPct = todayDone ? 100 : (todayPlan > 0 ? pctOf(allMc.doneToday, todayPlan) : (todayA > 0 ? 100 : 0));
+    var todayPendingTip = (!todayDone && allMc.repeatPending > 0)
+      ? '<div class="today-tip">还有 ' + allMc.repeatPending + ' 个词今天点过「模糊 / 忘记」，还欠「认识」没补完（进度条要补完才 +1，这是欠账规则）；点「继续今日任务」去补完。</div>'
+      : '';
     var todayActionsHTML;
     if (todayDone) {
       todayActionsHTML = todayChecked
@@ -271,7 +276,7 @@
           '<button class="btn btn-secondary" data-action="start-free-review">' + icon("shuffle", 16) + " 自由复习（可选）</button>"
         : '<button class="btn btn-checkin" data-action="check-in" data-scope="all">' + icon("spark", 16) + " 打卡</button>";
     } else if (allMc.due + allMc.newRemaining > 0) {
-      todayActionsHTML = '<button class="btn btn-primary" data-action="start-memo">开始今日学习</button>';
+      todayActionsHTML = '<button class="btn btn-primary" data-action="start-memo">' + (allMc.doneToday > 0 ? "继续今日任务" : "开始今日学习") + "</button>";
     } else {
       todayActionsHTML = '<button class="btn btn-primary" data-action="start-memo">自由复习</button>';
     }
@@ -338,7 +343,8 @@
           '<div class="today-eyebrow">' + icon("clock", 15) + " 今日计划 · 墨墨式 FSRS 复习</div>" +
           '<div class="today-num">' + todayNumHTML + "</div>" +
           bar(todayBarPct, "bar-green") +
-          '<div class="today-meta">到期复习 ' + allMc.due + " 个 · 今日可学新词 " + allMc.newRemaining + " 个 · 已掌握 " + stats.mastered + " 个</div>" +
+          '<div class="today-meta">到期复习 ' + allMc.due + " 个" + (allMc.repeatPending ? "（含待补「认识」" + allMc.repeatPending + " 个）" : "") + " · 今日可学新词 " + allMc.newRemaining + " 个 · 已掌握 " + stats.mastered + " 个</div>" +
+          todayPendingTip +
         "</div>" +
         '<div class="today-actions">' + todayActionsHTML + "</div>" +
       "</section>" +
@@ -403,10 +409,12 @@
     var dl = mc.dailyLearn;
     var totalToday = mc.due + mc.newRemaining;
     var hasTask = totalToday > 0;
+    var todayChecked = !!(S.checkins && S.checkins[D.todayKey()]);
+    var todayDone = D.isDayDone(scope);
     var parts = [];
     if (mc.due > 0) parts.push("复习 " + mc.due + " 个");
     if (mc.newRemaining > 0) parts.push("新词 " + mc.newRemaining + " 个");
-    var btnLabel = hasTask ? "开始今日学习（" + parts.join(" + ") + "）" : "自由复习（" + Math.min(20, mc.seen || 20) + " 词）";
+    var btnLabel = hasTask ? (mc.doneToday > 0 ? "继续今日任务（" : "开始今日学习（") + parts.join(" + ") + "）" : "自由复习（" + Math.min(20, mc.seen || 20) + " 词）";
     var limitNote;
     if (dl === 0) {
       limitNote = "每日学习量是 0：今天不安排新词，只做到期复习。想学新词就把数字调大。";
@@ -414,6 +422,20 @@
       limitNote = "每日学习量 " + dl + " 个（复习 + 新词）：到期复习有 " + mc.due + " 个，已经占满学习量，今天不安排新词，先清复习（墨墨规则：复习优先）。";
     } else {
       limitNote = "每日学习量 " + dl + " 个（复习 + 新词）：到期复习 " + mc.due + " 个 + 今天已学新词 " + mc.newDone + " 个 + 还可学新词 " + mc.newRemaining + " 个。复习多时新词自动减少。";
+    }
+    if (mc.repeatPending > 0) limitNote += "（其中 " + mc.repeatPending + " 个是今天点过模糊/忘记、还欠「认识」要补完的词）";
+    var actionBlock;
+    if (todayDone) {
+      if (!todayChecked) {
+        actionBlock = '<div class="checkin-card"><div class="checkin-ic">' + icon("check", 26) + '</div><div class="checkin-copy"><b>今天的任务全部背完了！</b><span>点一下打卡，响一声“叮”，然后自动跳到打卡日历</span></div><button class="btn btn-checkin btn-lg" data-action="check-in" data-scope="' + esc(scope) + '">' + icon("spark", 18) + " 打卡（叮～）</button></div>";
+      } else {
+        actionBlock = '<div class="checkin-card done"><div class="checkin-ic">' + icon("check", 26) + '</div><div class="checkin-copy"><b>今日已打卡</b><span>打卡日历里已点亮 · 每天凌晨 4 点刷新学习日</span></div><a class="btn btn-secondary btn-lg" href="#/calendar">查看打卡日历</a></div>' +
+          '<button class="btn btn-primary btn-lg btn-block" data-action="start-free-review">' + icon("shuffle", 18) + " 自由复习（可选）</button>" +
+          '<p class="hint-line">打卡已经完成；乐意自由复习再点上面的按钮，不点就直接去干别的。自由复习不改 FSRS 计划、不占学习量。</p>';
+      }
+    } else {
+      actionBlock = '<button class="btn btn-primary btn-lg btn-block" data-action="start-memo">' + btnLabel + "</button>" +
+        '<p class="hint-line">键盘：空格翻面 · 1 忘记 · 2 模糊 · 3 认识 · 4 熟知 · L 听发音</p>';
     }
     return pageHead("MEMORIZE", "墨墨背词", "卡片正面只有一个单词，点开后才有完整形式和中文。按墨墨背单词的规则：认识 / 模糊 / 忘记 / 熟知，长期间隔由 FSRS 自适应算法动态规划。") +
       '<div class="panel">' +
@@ -426,8 +448,7 @@
         "</div>" +
         '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>" + limitNote + "</b>整本词库共 " + D.words.length + " 词；「开始今日学习」= 到期复习 + 新词（墨墨的学习量 = 复习 + 新学）。</div></div>" +
         '<div class="setting-row"><label>每日学习量（复习 + 新词，可自己输入）</label>' + dailyLearnInput() + "</div>" +
-        '<button class="btn btn-primary btn-lg btn-block" data-action="start-memo">' + btnLabel + "</button>" +
-        '<p class="hint-line">键盘：空格翻面 · 1 忘记 · 2 模糊 · 3 认识 · 4 熟知 · L 听发音</p>' +
+        actionBlock +
       "</div>" +
       '<div class="info-strip">' + icon("spark", 18) + "<div><b>墨墨式规则（FSRS 自适应算法）：</b><ul class='rule-list'>" +
         "<li><b>认识</b>（FSRS Good）：当天不再出现，长期间隔按记忆稳定性动态变长（最长 1 年）。</li>" +
@@ -1165,14 +1186,22 @@
   function doCheckIn(scope) {
     scope = scope || "all";
     var today = D.todayKey();
-    if (S.checkins[today]) { toast("今天已经打过卡啦"); return; }
+    if (S.checkins[today]) {
+      toast("今天已经打过卡啦");
+      App.calSelected = today;
+      if (location.hash === "#/calendar") render(); else location.hash = "#/calendar";
+      return;
+    }
     if (!D.isDayDone(scope)) { toast("先把今天的背词任务完成，再来打卡"); return; }
     var mc = D.memoCounts(scope);
     S.checkins[today] = { ts: Date.now(), words: mc.doneToday, newWords: mc.newDone, answers: (S.daily[today] || {}).a || 0, scope: scope };
     D.save();
     if (AM.playDing) AM.playDing();
     toast("打卡成功！叮～");
-    render();
+    // 打卡后直接跳到打卡日历，并选中今天
+    App.calSelected = today;
+    App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null; clearExamTimer();
+    if (location.hash === "#/calendar") render(); else location.hash = "#/calendar";
   }
   function renderCalendar() {
     var today = D.todayKey();
@@ -1537,6 +1566,20 @@
     }
   });
 
+  // 多标签页同步：另一个标签页背完/打卡后，这个标签页自动更新进度
+  function syncFromStorage() {
+    try {
+      var raw = localStorage.getItem("deyu1_state_v1");
+      if (!raw) return;
+      var obj = JSON.parse(raw);
+      if (!obj || obj.v !== 1) return;
+      if (JSON.stringify(obj) === JSON.stringify(D.state)) return;
+      D.state = D.normalizeState(obj); S = D.state;
+      if (!isFocus(getRoute())) render();
+    } catch (e) {}
+  }
+  window.addEventListener("storage", function (e) { if (e.key === "deyu1_state_v1") syncFromStorage(); });
+
   window.addEventListener("hashchange", function () {
     if (getRoute().name !== "exam" && App.exam && App.exam.timerId) clearExamTimer();
     render();
@@ -1576,6 +1619,6 @@
   App.checkDayRollover = checkDayRollover;
   setInterval(checkDayRollover, 30000);
   armRolloverTimer();
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkDayRollover(); });
-  window.addEventListener("focus", checkDayRollover);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { syncFromStorage(); checkDayRollover(); } });
+  window.addEventListener("focus", function () { syncFromStorage(); checkDayRollover(); });
 })();

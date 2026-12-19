@@ -150,6 +150,7 @@
       daily: {},
       exams: [],
       checkins: {},
+      dayDone: {},
       settings: {
         dailyLearn: 20,
         dailyNew: 20,
@@ -179,6 +180,7 @@
     out.daily = (s && s.daily) || {};
     out.exams = (s && s.exams) || [];
     out.checkins = (s && s.checkins) || {};
+    out.dayDone = (s && s.dayDone) || {};
     var st = out.settings;
     if (st.dailyLearn == null) {
       var dn = Number(st.dailyNew);
@@ -208,6 +210,13 @@
       }
       p.due = p.fsrs.due;
       if (!p.firstDay && p.last) p.firstDay = NS.dateKey(new Date(p.last));
+    });
+    // 今日完成账本：直接按「今天真正完成过的单词 id」记录，避免日期/多标签页导致进度对不上
+    var tk = NS.todayKey();
+    var dd = out.dayDone[tk] || (out.dayDone[tk] = {});
+    Object.keys(out.vocab).forEach(function (id) {
+      var p = out.vocab[id];
+      if (p && p.seen && p.lastDay === tk && !p.repeatToday) dd[id] = true;
     });
     return out;
   }
@@ -306,6 +315,11 @@
         completed = false;
         NS.addWrongVocab(id, "memorize");
       }
+    }
+    if (completed) {
+      var ddAll = NS.state.dayDone || (NS.state.dayDone = {});
+      var dd = ddAll[today] || (ddAll[today] = {});
+      dd[id] = true;
     }
     NS.recordDaily(rating === "know" || rating === "suspend");
     NS.save();
@@ -451,24 +465,32 @@
     if (!p || !p.seen || p.suspended) return false;
     return p.due <= now || (p.repeatToday && p.lastDay === today);
   };
+  NS.doneTodayIds = function (today) {
+    return (NS.state.dayDone && NS.state.dayDone[today || NS.todayKey()]) || {};
+  };
   NS.memoCounts = function (scope) {
     var now = Date.now(), today = NS.todayKey();
     var pool = NS.getScopeWords(scope);
-    var due = 0, fresh = 0, newDone = 0, seen = 0, mastered = 0, doneToday = 0;
+    var dd = NS.doneTodayIds(today);
+    var due = 0, dueReview = 0, repeatPending = 0, fresh = 0, newDone = 0, seen = 0, mastered = 0, doneToday = 0;
     pool.forEach(function (w) {
       var p = NS.state.vocab[w.id];
       if (p && p.seen) {
         seen++;
-        if (NS.isDueToday(p, now, today)) due++;
+        if (NS.isDueToday(p, now, today)) {
+          due++;
+          if (p.repeatToday && p.lastDay === today) repeatPending++;
+          else dueReview++;
+        }
         if (NS.isMastered(p)) mastered++;
         if (p.firstDay === today) newDone++;
-        if (p.lastDay === today && !p.repeatToday) doneToday++;
+        if (dd[w.id]) doneToday++;
       } else fresh++;
     });
     var dl = NS.dailyLearn();
     // 墨墨规则：每日学习量 = 复习 + 新词；今天已完成的词（含复习）也占用学习量，复习多时新词自动减少
     var limit = Math.max(0, dl - doneToday - due);
-    return { due: due, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, doneToday: doneToday, total: pool.length, dailyLearn: dl };
+    return { due: due, dueReview: dueReview, repeatPending: repeatPending, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, doneToday: doneToday, total: pool.length, dailyLearn: dl };
   };
   NS.buildMemorizeQueue = function (scope, opts) {
     opts = opts || {};
@@ -486,7 +508,8 @@
     });
     var fresh = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return !p || !p.seen; });
     var newDone = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.firstDay === today; }).length;
-    var doneToday = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.seen && p.lastDay === today && !p.repeatToday; }).length;
+    var dd = NS.doneTodayIds(today);
+    var doneToday = pool.filter(function (w) { return !!dd[w.id]; }).length;
     var dl = NS.dailyLearn();
     // 今天已完成的词（新词 + 复习）已经占用的学习量也要扣掉，避免刚背完又冒出额外任务
     var limit = Math.max(0, dl - doneToday - due.length);
