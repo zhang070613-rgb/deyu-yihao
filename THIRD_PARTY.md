@@ -10,6 +10,8 @@
 | `wenkaiqu014-hue/deutsch-woerter` | https://github.com/wenkaiqu014-hue/deutsch-woerter | 选义/选词/拼写/自检的题型组合、离线 PWA 与预生成发音包的思路 |
 | `xiejinkun0625/german-word-cards` | https://github.com/xiejinkun0625/german-word-cards | 进度分级、测验与统计面板的交互参考 |
 
+| `open-spaced-repetition/ts-fsrs`（MIT） | https://github.com/open-spaced-repetition/ts-fsrs | **墨墨背词板块的调度算法**：FSRS-6（Free Spaced Repetition Scheduler，源自墨墨背单词 DHP 记忆模型 / KDD'22 SSM-MMC 论文）；本项目内嵌压缩版 `js/vendor/fsrs.min.js`（ts-fsrs 6.0.1，MIT），许可证见 `js/vendor/ts-fsrs.LICENSE` |
+
 ### MIT License（winghofeng/german-vocab-app）
 
 ```

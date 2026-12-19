@@ -37,7 +37,7 @@ async def main():
         print("MEMO next bare:", repr(bare2))
         await page.click(".memo-card")
         await page.wait_for_timeout(200)
-        await page.click('[data-action="rate-word"][data-val="unknown"]')
+        await page.click('[data-action="rate-word"][data-val="forget"]')
         await page.wait_for_timeout(200)
         prog = await page.evaluate("Object.keys(DEYU.state.vocab).length")
         print("vocab progressed:", prog)

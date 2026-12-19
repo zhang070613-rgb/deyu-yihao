@@ -34,12 +34,65 @@
   /* ---------- 工具 ---------- */
   var DAY = 86400000;
   NS.DAY = DAY;
-  // 艾宾浩斯遗忘曲线复习间隔：5分钟 → 30分钟 → 12小时 → 1天 → 2天 → 4天 → 7天 → 15天 → 30天
-  NS.EBB_MIN = [5, 30, 720, 1440, 2880, 5760, 10080, 21600, 43200];
-  NS.EBB_MS = NS.EBB_MIN.map(function (m) { return m * 60000; });
-  NS.EBB_LABELS = ["5 分钟", "30 分钟", "12 小时", "1 天", "2 天", "4 天", "7 天", "15 天", "30 天"];
-  NS.MASTER_STAGE = 7;
-  NS.isMastered = function (p) { return !!(p && p.seen && (p.stage || 0) >= NS.MASTER_STAGE); };
+  // —— FSRS 自适应间隔算法（ts-fsrs 6.x，源自墨墨 DHP 模型，Anki 同款思路）——
+  NS.FSRS_RETENTION = 0.9;   // 目标记忆率 90%
+  NS.FSRS_MAX_DAYS = 365;    // 最长间隔 1 年（对齐墨墨）
+  NS.fsrsScheduler = null;
+  (function initFsrs() {
+    var L = window.FSRS;
+    if (!L || !L.fsrs || !L.generatorParameters) return;
+    var params = L.generatorParameters({ request_retention: NS.FSRS_RETENTION, maximum_interval: NS.FSRS_MAX_DAYS, enable_short_term: false });
+    NS.fsrsScheduler = L.fsrs(params);
+  })();
+  function fsrsCardToStore(c) {
+    return {
+      due: new Date(c.due).getTime(), stability: c.stability, difficulty: c.difficulty,
+      scheduled_days: c.scheduled_days, reps: c.reps, lapses: c.lapses,
+      learning_steps: c.learning_steps || 0, state: c.state,
+      last_review: c.last_review ? new Date(c.last_review).getTime() : null
+    };
+  }
+  function fsrsCardFromStore(s) {
+    return {
+      due: new Date(s.due), stability: s.stability, difficulty: s.difficulty,
+      scheduled_days: s.scheduled_days, reps: s.reps, lapses: s.lapses,
+      learning_steps: s.learning_steps || 0, state: s.state,
+      last_review: s.last_review ? new Date(s.last_review) : undefined
+    };
+  }
+  NS.makeEmptyFsrs = function (now) {
+    var L = window.FSRS;
+    if (L && L.createEmptyCard) return fsrsCardToStore(L.createEmptyCard(new Date(now || Date.now())));
+    return { due: (now || Date.now()) + DAY, stability: 0, difficulty: 0, scheduled_days: 0, reps: 0, lapses: 0, learning_steps: 0, state: 0, last_review: null };
+  };
+  // 只有「当天第一次反馈」才调用：决定长期间隔（墨墨规则）
+  NS.scheduleFsrs = function (p, rating, now) {
+    var L = window.FSRS;
+    if (!p.fsrs) p.fsrs = NS.makeEmptyFsrs(now);
+    if (!NS.fsrsScheduler || !L) {
+      var fallbackDays = rating === "forget" ? 1 : rating === "fuzzy" ? 2 : rating === "know" ? 3 : 8;
+      p.fsrs.due = now + fallbackDays * DAY;
+      p.fsrs.scheduled_days = fallbackDays;
+      p.fsrs.state = 2;
+      p.fsrs.reps = (p.fsrs.reps || 0) + 1;
+      p.fsrs.last_review = now;
+      p.due = p.fsrs.due;
+      return p.fsrs;
+    }
+    var ratingMap = { forget: L.Rating.Again, fuzzy: L.Rating.Hard, know: L.Rating.Good, easy: L.Rating.Easy };
+    var r = ratingMap[rating] || L.Rating.Good;
+    var card = fsrsCardFromStore(p.fsrs);
+    var out = NS.fsrsScheduler.next(card, new Date(now), r);
+    var c = out && out.card ? out.card : out;
+    // 认识后当天不再出现：保证下次到期至少在明天
+    var tomorrow = new Date(now); tomorrow.setHours(24, 0, 0, 0);
+    if (new Date(c.due).getTime() < tomorrow.getTime()) c.due = new Date(tomorrow.getTime());
+    p.fsrs = fsrsCardToStore(c);
+    p.due = p.fsrs.due;
+    return p.fsrs;
+  };
+  // 「已掌握」：标了熟知，或 FSRS 记忆稳定性 ≥ 7 天
+  NS.isMastered = function (p) { return !!(p && p.seen && (p.suspended || (p.fsrs && p.fsrs.stability >= 7))); };
 
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
   NS.dateKey = function (d) {
@@ -105,7 +158,7 @@
     n = Math.round(n);
     return Math.max(0, Math.min(500, n));
   }
-  // 兼容旧版缓存：box 模型 → 艾宾浩斯 stage 模型；旧 dailyNew/sessionSize → dailyLearn
+  // 兼容旧版缓存：box / 固定阶梯 stage → FSRS 卡片；旧 dailyNew → dailyLearn
   function normalizeState(s) {
     var base = defaultState();
     var out = Object.assign(base, s || {});
@@ -125,11 +178,23 @@
     st.dailyLearn = clampLearn(st.dailyLearn);
     st.dailyNew = st.dailyLearn;
     var boxMap = { 0: 1, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8 };
+    var stageDays = [5 / 1440, 30 / 1440, 0.5, 1, 2, 4, 7, 15, 30];
     Object.keys(out.vocab).forEach(function (id) {
       var p = out.vocab[id];
       if (!p) return;
       if (p.stage == null) p.stage = boxMap[p.box || 0] || 1;
-      if (typeof p.due !== "number") p.due = 0;
+      if (p.suspended == null) p.suspended = false;
+      if (p.repeatToday == null) p.repeatToday = false;
+      if (p.lastDay == null) p.lastDay = p.last ? NS.dateKey(new Date(p.last)) : null;
+      if (!p.fsrs) {
+        var days = stageDays[Math.max(0, Math.min(stageDays.length - 1, (p.stage || 1) - 1))] || 1;
+        var intervalDays = Math.max(1, Math.round(days));
+        var nowMs = Date.now();
+        var due = (typeof p.due === "number" && p.due > 0) ? p.due : nowMs + intervalDays * DAY;
+        var lastRev = (typeof p.last === "number" && p.last > 0) ? p.last : due - intervalDays * DAY;
+        p.fsrs = { due: due, stability: Math.max(0.5, intervalDays), difficulty: 5, scheduled_days: intervalDays, reps: Math.max(1, p.stage || 1), lapses: p.wrong || 0, learning_steps: 0, state: 2, last_review: lastRev };
+      }
+      p.due = p.fsrs.due;
       if (!p.firstDay && p.last) p.firstDay = NS.dateKey(new Date(p.last));
     });
     return out;
@@ -163,33 +228,59 @@
     if (correct) d.c += 1;
     NS.save();
   };
+  // 墨墨式反馈：know 认识 / fuzzy 模糊 / forget 忘记 / suspend 熟知（永久不再复习）
+  // 当天第一次反馈 → 交给 FSRS 决定长期间隔；当天后续反馈 → 只影响当天是否再出现
   NS.rateWord = function (id, rating) {
-    var now = Date.now();
+    if (rating === "unknown") rating = "forget";
+    var now = Date.now(), today = NS.todayKey();
     var p = NS.state.vocab[id];
     var isNew = !p || !p.seen;
-    if (!p) p = NS.state.vocab[id] = { stage: 0, due: 0, seen: true, right: 0, wrong: 0, last: 0, firstDay: NS.todayKey() };
-    if (!p.seen) { p.seen = true; if (!p.firstDay) p.firstDay = NS.todayKey(); }
-    if (p.stage == null) p.stage = 0;
-    if (isNew) p.stage = 0;
+    if (!p) p = NS.state.vocab[id] = { seen: true, right: 0, wrong: 0, last: 0, firstDay: today, lastDay: null, repeatToday: false, suspended: false, fsrs: null };
+    if (!p.seen) { p.seen = true; if (!p.firstDay) p.firstDay = today; }
+    if (!p.fsrs) p.fsrs = NS.makeEmptyFsrs(now);
+    if (p.suspended == null) p.suspended = false;
+    if (p.repeatToday == null) p.repeatToday = false;
     p.last = now;
-    var EBB = NS.EBB_MS;
-    if (rating === "know") {
-      p.stage = Math.min((p.stage || 0) + 1, EBB.length);
+    var firstToday = p.lastDay !== today;
+    if (rating === "suspend") {
+      p.suspended = true;
+      p.suspendedAt = now;
+      p.repeatToday = false;
+      p.lastDay = today;
       p.right = (p.right || 0) + 1;
-      p.due = now + EBB[p.stage - 1];
-    } else if (rating === "fuzzy") {
-      p.stage = Math.max(1, (p.stage || 1) - 1);
-      p.right = (p.right || 0) + 1;
-      p.due = now + EBB[p.stage - 1];
+    } else if (firstToday) {
+      p.lastDay = today;
+      p.firstRatingToday = rating;
+      NS.scheduleFsrs(p, rating, now);
+      if (rating === "know") {
+        p.right = (p.right || 0) + 1;
+        p.repeatToday = false;
+      } else if (rating === "fuzzy") {
+        p.right = (p.right || 0) + 1;
+        p.repeatToday = true;
+      } else {
+        p.wrong = (p.wrong || 0) + 1;
+        p.repeatToday = true;
+        NS.addWrongVocab(id, "memorize");
+      }
     } else {
-      p.stage = 1;
-      p.wrong = (p.wrong || 0) + 1;
-      p.due = now + EBB[0];
-      NS.addWrongVocab(id, "memorize");
+      // 当天不是第一次：不改 FSRS 长期间隔
+      p.lastDay = today;
+      if (rating === "know") {
+        p.repeatToday = false;
+        p.right = (p.right || 0) + 1;
+      } else if (rating === "fuzzy") {
+        p.repeatToday = true;
+        p.right = (p.right || 0) + 1;
+      } else {
+        p.repeatToday = true;
+        p.wrong = (p.wrong || 0) + 1;
+        NS.addWrongVocab(id, "memorize");
+      }
     }
-    NS.recordDaily(rating === "know");
+    NS.recordDaily(rating === "know" || rating === "suspend");
     NS.save();
-    return { isNew: isNew, stage: p.stage, due: p.due };
+    return { isNew: isNew, firstToday: firstToday, due: p.due, fsrs: p.fsrs, suspended: !!p.suspended };
   };
 
   /* ---------- 错题本 ---------- */
@@ -327,41 +418,51 @@
     var v = s.dailyLearn != null ? s.dailyLearn : s.dailyNew;
     return clampLearn(v);
   };
+  NS.isDueToday = function (p, now, today) {
+    if (!p || !p.seen || p.suspended) return false;
+    return p.due <= now || (p.repeatToday && p.lastDay === today);
+  };
   NS.memoCounts = function (scope) {
     var now = Date.now(), today = NS.todayKey();
     var pool = NS.getScopeWords(scope);
-    var due = 0, fresh = 0, newDone = 0, seen = 0, mastered = 0;
+    var due = 0, fresh = 0, newDone = 0, seen = 0, mastered = 0, doneToday = 0;
     pool.forEach(function (w) {
       var p = NS.state.vocab[w.id];
       if (p && p.seen) {
         seen++;
-        if (p.due <= now) due++;
+        if (NS.isDueToday(p, now, today)) due++;
         if (NS.isMastered(p)) mastered++;
         if (p.firstDay === today) newDone++;
+        if (p.lastDay === today && !p.repeatToday) doneToday++;
       } else fresh++;
     });
     var dl = NS.dailyLearn();
-    var limit = Math.max(0, dl - newDone);
-    return { due: due, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, total: pool.length, dailyLearn: dl };
+    // 墨墨规则：每日学习量 = 复习 + 新词；复习多时新词自动减少
+    var limit = Math.max(0, dl - newDone - due);
+    return { due: due, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, doneToday: doneToday, total: pool.length, dailyLearn: dl };
   };
   NS.buildMemorizeQueue = function (scope, opts) {
     opts = opts || {};
-    var now = Date.now();
+    var now = Date.now(), today = NS.todayKey();
     var pool = NS.getScopeWords(scope);
     if (opts.ids) pool = NS.words.filter(function (w) { return opts.ids.indexOf(w.id) >= 0; });
-    // 今日计划 = 所有到期复习（含 5 分钟/30 分钟/12 小时等短间隔）+ 新词（不超过每日学习量剩余额度）
+    // 今日计划 = 到期复习（含今天标了模糊/忘记、必须当天再出现的词）+ 新词（学习量扣除复习后的余额）
     var due = pool.filter(function (w) {
-      var p = NS.state.vocab[w.id]; return p && p.seen && p.due <= now;
-    }).sort(function (a, b) { return NS.state.vocab[a.id].due - NS.state.vocab[b.id].due; });
+      return NS.isDueToday(NS.state.vocab[w.id], now, today);
+    }).sort(function (a, b) {
+      var pa = NS.state.vocab[a.id], pb = NS.state.vocab[b.id];
+      var ea = (pa.repeatToday && pa.lastDay === today) ? 0 : pa.due;
+      var eb = (pb.repeatToday && pb.lastDay === today) ? 0 : pb.due;
+      return ea - eb;
+    });
     var fresh = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return !p || !p.seen; });
-    var today = NS.todayKey();
     var newDone = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.firstDay === today; }).length;
     var dl = NS.dailyLearn();
-    var limit = Math.max(0, dl - newDone);
+    var limit = Math.max(0, dl - newDone - due.length);
     var q = due.concat(fresh.slice(0, limit));
     var free = false;
     if (!q.length) {
-      var seenPool = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.seen; });
+      var seenPool = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.seen && !p.suspended; });
       q = NS.shuffle(seenPool).slice(0, 20);
       free = true;
     }
@@ -407,11 +508,11 @@
 
   /* ---------- 统计 ---------- */
   NS.getStats = function () {
-    var now = Date.now();
+    var now = Date.now(), today = NS.todayKey();
     var seen = 0, mastered = 0, due = 0;
     NS.words.forEach(function (w) {
       var p = NS.state.vocab[w.id];
-      if (p && p.seen) { seen++; if (NS.isMastered(p)) mastered++; if (p.due <= now) due++; }
+      if (p && p.seen) { seen++; if (NS.isMastered(p)) mastered++; if (NS.isDueToday(p, now, today)) due++; }
     });
     var totalA = 0, totalC = 0, studyDays = 0;
     Object.keys(NS.state.daily).forEach(function (k) {

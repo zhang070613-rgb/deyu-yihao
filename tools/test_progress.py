@@ -46,7 +46,7 @@ async def main():
         # 2) 不认识：进度不变，词再排到队尾
         second_id = await page.evaluate("App.memo.queue[App.memo.idx]")
         await page.click(".memo-card"); await page.wait_for_timeout(100)
-        await page.click('[data-action="rate-word"][data-val="unknown"]'); await page.wait_for_timeout(250)
+        await page.click('[data-action="rate-word"][data-val="forget"]'); await page.wait_for_timeout(250)
         h = await head(page)
         print("after UNKNOWN:", h, "| requeued at tail:", await page.evaluate("App.memo.queue[App.memo.queue.length-1] === %r" % second_id))
         assert h["done"] == 0 and h["bar"] == "0%" and h["count"] == "已完成 0 / 3"
