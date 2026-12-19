@@ -1,0 +1,50 @@
+德语（原样整体） 中文意思 性/数标注
+die Zahl, -en 数，数字 阴性
+null 零 —
+eins 一 —
+zwei 二 —
+drei 三 —
+vier 四 —
+fünf 五 —
+sechs 六 —
+sieben 七 —
+acht 八 —
+neun 九 —
+zehn 十 —
+elf 十一 —
+zwölf 十二 —
+hundert 百 —
+die Straße, -n 街，街道，公路 阴性
+die Nummer, -n 编号，号，号码 阴性
+die Hausnummer, -n 门牌号码 阴性
+die Postleitzahl, -en 邮编 阴性
+die Stadt, ¨-e 城市 阴性
+das Telefon (或: Telefon), -e 电话 中性
+die Telefonnummer, -n 电话号码 阴性
+das Handy ['hɛndi], -s 手机 中性
+die Handynummer, -n 手机号码 阴性
+Ihr, Ihre 您的 —
+die Adresse, -n 地址 阴性
+nehmen +A 拿，取 —
+der Platz, ¨-e 座位；广场 阳性
+Nehmen Sie bitte Platz! 您请坐！ —
+wo 哪里，在什么地方 —
+wohnen +Sit 住 —
+jetzt 现在 —
+in 在……里 —
+Lauter bitte! 请大声点儿！ —
+die Universität, -en 大学 阴性
+haben +A 有 —
+sein, seine 他的 —
+ihr, ihre 她的 —
+langsam 慢 —
+natürlich 当然 —
+noch 还 —
+einmal 一次 —
+Noch einmal bitte! 请再来一次！ —
+die Firma, Firmen 公司 阴性
+die Hochschule, -n 高等学校 阴性
+das Land, ¨-er 国家 中性
+der Hut, ¨-e 帽，礼帽 阳性
+die Ecke, -n 角落 阴性
+本单元合计 48个词 —

@@ -1,0 +1,70 @@
+德语（原样整体） 中文意思 性/数标注
+zeigen +A (+D) 给……看 —
+die Familie [fa'mi:liə], -n 家庭 阴性
+das Familienfoto, -s 全家福 中性
+der Geschäftsmann, ... leute 商人 阳性
+die Geschäftsfrau, -en 女商人 阴性
+arbeiten 劳动，工作 —
+die Germanistik 日耳曼学 阴性
+der Germanist, -en 日耳曼学学者 阳性
+die Germanistin, -nen 日耳曼学女学者 阴性
+der Dolmetscher, - （口译）译员 阳性
+die Dolmetscherin, -nen 女译员 阴性
+sie 他们 —
+leben 生活 —
+Was ist X von Beruf? 某某是什么职业？ —
+X ist von Beruf ... 某某的职业是…… —
+der Beruf, -e 职业 阳性
+der Arzt, ¨-e 医生 阳性
+die Ärztin, -nen 女医生 阴性
+ah! 啊！（表示惊讶、赞叹等） —
+das Kind, -er 孩子 中性
+wie alt 多大年纪 —
+alt 老的 —
+das Jahr, -e 年；年龄，岁 中性
+Er ist 21 Jahre alt. 他21岁。 —
+der Sohn, ¨-e 儿子 阳性
+die Tochter, ¨- 女儿 阴性
+schon 已经 —
+studieren (+A) 上大学；攻读；研究 —
+die Schwester, -n 姐妹 阴性
+der Bruder, ¨- 兄弟 阳性
+die Medizin 医学 阴性
+der Vater, ¨- 父亲 阳性
+die Mutter, ¨- 母亲 阴性
+die Eltern (Pl.) 父母 复数
+nicht mehr 不再 —
+der Techniker, - 技术员 阳性
+die Technikerin, -nen 女技术员 阴性
+die Sekretärin, -nen 女秘书 阴性
+das Alter, - 年龄 中性
+der Wohnort, -e 居住地 阳性
+die Hausfrau, -en 家庭妇女，家庭主妇 阴性
+der Studienfreund, -e 大学学友，同学 阳性
+lernen (+A) 学习 —
+wir 我们 —
+zusammen 一起，一同 —
+der Kollege, -n 同事 阳性
+der Studienkollege, -n 大学同学 阳性
+ihr 你们 —
+schön 好的 —
+toll 好极了 —
+denn 究竟，到底（语气词） —
+super 超级；棒极了 —
+o. k., O. K. = okay ['o'ke:] 好吧，可以，就这样 —
+Bis bald! 回头见！ —
+bald 不久 —
+das Gespräch, -e 会话，谈话 中性
+die Begrüßung, -en 欢迎，问候 阴性
+der Abschied, -e 告别 阳性
+die Schule, -n 学校 阴性
+die Musik 音乐 阴性
+der Park, -s 公园 阳性
+der Garten, ¨- 花园 阳性
+der Text, -e 课文 阳性
+die Maschine, -n 机器 阴性
+das Theater, - 剧院，戏院 中性
+das Tennis 网球 中性
+international 国际的 —
+der Fußball, ¨-e 足球 阳性
+本单元合计 68个词条 —

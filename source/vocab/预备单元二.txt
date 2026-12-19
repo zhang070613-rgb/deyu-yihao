@@ -1,0 +1,41 @@
+德语（原样整体） 中文意思 性/数标注
+Guten Morgen! 早上好！您好！ —
+der Morgen, - 早晨 阳性
+Guten Abend! 晚上好！您好！ —
+der Abend, -e 晚上 阳性
+Wie geht's? 你好吗？你（身体）怎么样？ —
+Wie geht es Ihnen? 您好吗？您（身体）怎么样？ —
+wie 怎样 —
+sehr 很 —
+Und Ihnen? 您呢？ —
+Und dir? 你呢？ —
+auch 也 —
+ganz 完全，十分；相当 —
+ganz gut 挺好，还好 —
+Auf Wiedersehen! 再见 —
+Wie geht es dir? / Wie geht's dir? 你怎么样？ —
+nicht 不 —
+schlecht 坏的 —
+nicht schlecht 不错 —
+Es geht so. 还好，还不错，马马虎虎。 —
+Es geht. 还行，还好，还可以 —
+so 这样 —
+na 好吧，那就 —
+Alles Gute! （祝你）一切顺利！ —
+die Verzeihung 原谅，宽恕 阴性
+Verzeihung! 请问，劳驾；对不起！ —
+ja 是 —
+nein 不 —
+die Entschuldigung, -en 原谅，抱歉 阴性
+Oh, Entschuldigung! 噢，对不起！噢，请原谅！ —
+Heißt das ...? 这叫……吗？ —
+Ist das ...? 这是……吗？ —
+Sind Sie ...? 您是……吗？ —
+der Bleistift, -e 铅笔 阳性
+der Kugelschreiber, - 圆珠笔 阳性
+das Haus, ¨-er 房屋 中性
+der Bus, -se 公共汽车，大轿车 阳性
+das Auto, -s 汽车 中性
+das Taxi, -s 出租汽车 中性
+das Foto, -s 照片 中性
+本单元合计 39个词 —

@@ -1,0 +1,83 @@
+# 德语一号 · Deutsch Eins
+
+面向《当代大学德语 1》预备单元（Vorkurs 1–6，246 词）的个人德语学习站。
+纯静态 HTML / CSS / JS，无后端、无构建、可离线使用，设计走极简 Apple / Duolingo 路线。
+
+在线访问：**https://zhang070613-rgb.github.io/deyu-yihao/**
+
+## 功能
+
+| 模块 | 说明 |
+|---|---|
+| 首页 | 今日计划、连续打卡、六个单元进度、专项练习入口、13 章语法速览 |
+| 墨墨背词 | 卡片正面**只显示德语单词**（eg. `der Tag, -e` 只显示 `Tag`），点开才显示完整形式、复数、词性、中文；三档自评「不认识 / 模糊 / 认识」，间隔复习 1/2/4/7/15 天，不认识的词排到队尾重来 |
+| 听写练习 | 听音写词 · 听音写中文 · 看中文写德语 · 混合模式；ä/ö/ü/ß 快捷键；ae/oe/ue/ss 等价；名词只写单词也算对但提醒带冠词；不会的可以看答案，错词自动进错题本 |
+| 模拟考试 | 约 60% 词汇听写 + 40% 语法题；计时、答题卡、可跳题，交卷出分（百分制）、逐题解析，错题自动入错题本 |
+| 语法 13 章 | 人称 → 动词变位 → 冠词 → 句式 → 疑问词 → 数字时间命令式 → 情态动词 → 可分动词 → 现在完成时 → 介词 → 方位动词 → 过去时 → 代副词；每章含讲解、变格/变位表、例句（可听发音）和 6–11 道语法专项题 |
+| 错题本 | 词汇错题 / 语法错题分开；重练答对即移出 |
+| 统计与设置 | 累计答题、正确率、连续天数、14 天答题图、单元/语法进度、模拟考试记录；每日新词/题量/语速设置；导出/导入备份、重置进度 |
+
+所有进度存在浏览器 `localStorage`（键 `deyu1_state_v1`），不上传服务器；换设备前在「统计 → 数据备份」导出 JSON。
+
+## 本地预览
+
+```bash
+cd D:\AI\deyu-yihao
+python -m http.server 8765
+# 浏览器打开 http://127.0.0.1:8765/
+```
+
+也可以直接双击 `index.html`（数据用 `<script>` 全局变量，不依赖 `fetch`；发音 mp3 用相对路径同样可播）。
+
+## 项目结构
+
+```
+deyu-yihao/
+├─ index.html
+├─ css/style.css
+├─ js/
+│  ├─ data/words.js      ← 由 tools/build_vocab.py 生成（不要手改）
+│  ├─ data/grammar.js    ← 13 章语法讲解 + 118 道语法题（可手改）
+│  ├─ core.js            ← 数据整理、localStorage、判分、SRS、队列生成
+│  ├─ audio.js           ← 播放 mp3 / 语音回退
+│  └─ app.js             ← 路由 + 全部页面
+├─ audio/                ← 246 个单词 mp3 + 62 个例句 mp3（Edge-TTS）
+├─ source/
+│  ├─ vocab/*.txt        ← 词库源文件（预备单元一~六）
+│  └─ vocab_parsed.json  ← 解析结果（中间产物）
+└─ tools/
+   ├─ build_vocab.py     ← txt → js/data/words.js
+   ├─ build_audio.py     ← 单词发音（增量）
+   ├─ build_audio_examples.py ← 语法例句发音（增量）
+   └─ test_*.py          ← Playwright 端到端测试脚本
+```
+
+## 更新词库 / 加新单元
+
+1. 把新单元的 txt 丢进 `source/vocab/`，格式与现有文件一致（`德语原样  中文意思  性别标注`，末列 `阳性/阴性/中性/复数/—`）。
+   - 目前文件名需为 `预备单元X.txt`（X = 一~十二）；新增 `Lektion` 文件名需在 `tools/build_vocab.py` 里加解析规则。
+2. 重新生成数据与发音：
+
+```bash
+python tools/build_vocab.py          # 重新生成 js/data/words.js
+python tools/build_audio.py          # 只给新词补 mp3（已存在的自动跳过）
+```
+
+3. 推送到 `main`，GitHub Pages 自动更新。
+
+## 更新语法 / 题库
+
+改 `js/data/grammar.js`：
+- 讲解在 `sections`（支持 `p / list / table / examples / tip`）
+- 题目在 `questions`：`choice`（`options` + `a` 索引）或 `fill`（`a` 可接受答案数组），每题带 `exp` 解析
+- 新增 or 修改例句后运行 `python tools/build_audio_examples.py` 补发音
+
+## 判分规则
+
+- **德语输入**：忽略大小写与标点；`ä/ö/ü/ß` 可写成 `ae/oe/ue/ss`；`answer` 与 `alts` 任一匹配即对；名词只写单词命中 `alts`，算对并提示完整形式要带冠词；差 1–2 个字母提示「就差一点点」。
+- **中文输入**：按 `，；、！？` 拆分义项，命中任一项或完整包含即对（如「妇女」「太太」都算对）。
+- **语法填空**：忽略大小写、标点、变音符号写法后与可接受答案比对。
+
+## 致谢
+
+详见 [THIRD_PARTY.md](THIRD_PARTY.md)。词库来自用户提供的《当代大学德语第一册词库》预备单元 1–6 txt；发音由 Microsoft Edge-TTS（de-DE-KatjaNeural）生成，仅供个人学习使用。

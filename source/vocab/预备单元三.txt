@@ -1,0 +1,22 @@
+德语（原样整体） 中文意思 性/数标注
+woher 从哪里 —
+kommen (+Dir) 来 —
+Woher kommt X? 某某是哪里人/从哪儿来？ —
+sie 她 —
+aus +Dat 从……来 —
+Sie kommt/ist aus... 她来自……。她是……人。 —
+was 什么 —
+Was ist X? 某某是干什么的？ —
+der Lehrer, - 教师 阳性
+die Lehrerin, -nen 女教师 阴性
+der Schüler, - （中、小）学生 阳性
+die Schülerin, -nen 女学生 阴性
+der Student, -en 大学生 阳性
+die Studentin, -nen 女大学生 阴性
+die Kamera, -s 照相机 阴性
+die CD [tse:'de:] -ROM, -/-s 光盘 阴性
+er 他 —
+sein 是 —
+dort 那里 —
+das Internet, -s 国际互联网，因特网 中性
+本单元合计 20个词 —
