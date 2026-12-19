@@ -18,7 +18,9 @@
     wrongTab: "vocab",
     sheetOpen: false,
     modal: null,
-    toastTimer: null
+    toastTimer: null,
+    calSelected: null,
+    currentDay: null
   };
 
   /* ---------------- 图标 ---------------- */
@@ -98,6 +100,7 @@
       { k: "exam", to: "#/exam", label: "模拟考试" },
       { k: "grammar", to: "#/grammar", label: "语法 13 章" },
       { k: "wrong", to: "#/wrong", label: "错题本" },
+      { k: "calendar", to: "#/calendar", label: "打卡" },
       { k: "stats", to: "#/stats", label: "统计" }
     ];
     var active = route.name;
@@ -122,6 +125,7 @@
     ];
     var active = route.name;
     if (active === "exam" || active === "wrong") active = "";
+    if (active === "calendar") active = "stats";
     return '<nav class="bottomnav" aria-label="底部导航">' +
       items.map(function (it) {
         return '<a class="bn-item ' + (active === it.k ? "on" : "") + '" href="' + it.to + '">' + icon(it.ic, 22) + "<span>" + it.label + "</span></a>";
@@ -204,6 +208,7 @@
         if (App.gQuiz && App.gQuiz.context === "wrong") return renderGQuiz();
         return renderWrong();
       case "stats": return renderStats();
+      case "calendar": return renderCalendar();
       default: return renderHome();
     }
   }
@@ -257,6 +262,19 @@
       ? '<b>' + allMc.doneToday + '</b><span>/ ' + todayPlan + ' 词（今日计划）</span>'
       : '<b>' + todayA + '</b><span>题练习 · 今日已完成</span>';
     var todayBarPct = todayPlan > 0 ? pctOf(allMc.doneToday, todayPlan) : (todayA > 0 ? 100 : 0);
+    var todayChecked = !!(S.checkins && S.checkins[D.todayKey()]);
+    var todayDone = D.isDayDone("all");
+    var todayActionsHTML;
+    if (allMc.due + allMc.newRemaining > 0) {
+      todayActionsHTML = '<button class="btn btn-primary" data-action="start-memo">开始今日学习</button>';
+    } else if (todayDone && !todayChecked) {
+      todayActionsHTML = '<button class="btn btn-checkin" data-action="check-in" data-scope="all">' + icon("spark", 16) + " 打卡</button>";
+    } else if (todayChecked) {
+      todayActionsHTML = '<span class="checked-chip">' + icon("check", 15) + " 今日已打卡</span>";
+    } else {
+      todayActionsHTML = '<button class="btn btn-primary" data-action="start-memo">自由复习</button>';
+    }
+    todayActionsHTML += '<a class="btn btn-secondary" href="#/calendar">' + icon("check", 16) + " 打卡日历</a>";
     var sampleWord = D.words.filter(function (w) { return w.bare === "Tag"; })[0];
     var sample = sampleWord ? sampleWord.bare : "Tag";
 
@@ -321,7 +339,7 @@
           bar(todayBarPct, "bar-green") +
           '<div class="today-meta">到期复习 ' + allMc.due + " 个 · 今日可学新词 " + allMc.newRemaining + " 个 · 已掌握 " + stats.mastered + " 个</div>" +
         "</div>" +
-        '<button class="btn btn-primary" data-action="start-memo">' + (allMc.due + allMc.newRemaining > 0 ? "开始今日学习" : "自由复习") + "</button>" +
+        '<div class="today-actions">' + todayActionsHTML + "</div>" +
       "</section>" +
 
       '<section class="stat-grid">' +
@@ -489,6 +507,14 @@
     var mScope = App.memo.scope || "all";
     var rest = D.memoCounts(mScope);
     var dlNow = D.dailyLearn();
+    var mDone = D.isDayDone(mScope);
+    var todayChecked = !!(S.checkins && S.checkins[D.todayKey()]);
+    var checkinHTML = "";
+    if (mDone) {
+      checkinHTML = todayChecked
+        ? '<div class="checkin-done">' + icon("check", 18) + ' 今日已打卡 · <a href="#/calendar">查看打卡日历</a></div>'
+        : '<div class="checkin-wrap"><button class="btn btn-checkin btn-lg" data-action="check-in" data-scope="' + esc(mScope) + '">' + icon("spark", 18) + ' 打卡（叮～）</button><span>今天的任务已经背完，打个卡吧</span></div>';
+    }
     var endNote = "";
     if (rest.due + rest.newRemaining > 0) {
       endNote = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>还有任务没完成：</b>到期复习 " + rest.due + " 个 · 今日可学新词 " + rest.newRemaining + " 个。点「再来一组」继续。</div></div>";
@@ -509,7 +535,7 @@
         "<div><b>" + (r.suspend || 0) + "</b><span>熟知</span></div>" +
       "</div>" +
       '<p class="result-note">共作答 ' + total + " 次。按墨墨规则：当天第一次反馈（认识→Good / 模糊→Hard / 忘记→Again）由 FSRS 决定长期间隔；同一天的重复只影响当天出现，不改长期间隔。欠账规则：忘记欠 2 次认识、模糊欠 1 次认识，还清才计入进度。</p>" +
-      endNote +
+      endNote + checkinHTML +
       '<div class="result-actions">' +
         '<button class="btn btn-primary btn-lg" data-action="memo-again">再来一组</button>' +
         '<a class="btn btn-secondary btn-lg" href="#/practice">去听写</a>' +
@@ -1082,6 +1108,79 @@
     return '<div class="empty-state"><div class="empty-ic">' + icon("spark", 26) + "</div><b>" + title + "</b><p>" + sub + "</p></div>";
   }
 
+  /* ---------------- 打卡 / 日历 ---------------- */
+  function doCheckIn(scope) {
+    scope = scope || "all";
+    var today = D.todayKey();
+    if (S.checkins[today]) { toast("今天已经打过卡啦"); return; }
+    if (!D.isDayDone(scope)) { toast("先把今天的背词任务完成，再来打卡"); return; }
+    var mc = D.memoCounts(scope);
+    S.checkins[today] = { ts: Date.now(), words: mc.doneToday, newWords: mc.newDone, answers: (S.daily[today] || {}).a || 0, scope: scope };
+    D.save();
+    if (AM.playDing) AM.playDing();
+    toast("打卡成功！叮～");
+    render();
+  }
+  function renderCalendar() {
+    var today = D.todayKey();
+    var year = parseInt(today.slice(0, 4), 10);
+    var todayMonth = parseInt(today.slice(5, 7), 10);
+    var checkins = S.checkins || {};
+    var weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+    var totalYear = 0, totalMonth = 0;
+    Object.keys(checkins).forEach(function (k) {
+      if (String(k).slice(0, 4) === String(year)) {
+        totalYear++;
+        if (parseInt(String(k).slice(5, 7), 10) === todayMonth) totalMonth++;
+      }
+    });
+    var cards = [];
+    for (var m = 0; m < 12; m++) {
+      var first = new Date(year, m, 1);
+      var offset = (first.getDay() + 6) % 7;
+      var days = new Date(year, m + 1, 0).getDate();
+      var monthCount = 0, cells = [];
+      for (var b = 0; b < offset; b++) cells.push('<span class="cal-blank"></span>');
+      for (var d = 1; d <= days; d++) {
+        var key = year + "-" + pad2(m + 1) + "-" + pad2(d);
+        var rec = checkins[key];
+        var dayRec = S.daily[key] || {};
+        var studied = (dayRec.a || 0) > 0;
+        var cls = "cal-day";
+        if (rec) { cls += " checked"; monthCount++; }
+        else if (studied) cls += " studied";
+        if (key === today) cls += " today";
+        if (key > today) cls += " future";
+        if (App.calSelected === key) cls += " selected";
+        var tip = key + (rec ? " · 已打卡" : "") + (studied ? " · 答题 " + dayRec.a + " 次" : "");
+        cells.push('<button class="' + cls + '" data-action="cal-day" data-val="' + key + '" title="' + esc(tip) + '">' + d + "</button>");
+      }
+      cards.push('<div class="cal-month ' + (monthCount ? "has" : "") + '">' +
+        '<div class="cal-month-head"><b>' + (m + 1) + " 月</b><span>" + (monthCount ? "打卡 " + monthCount + " 天" : "—") + "</span></div>" +
+        '<div class="cal-week">' + weekdays.map(function (w) { return "<span>" + w + "</span>"; }).join("") + "</div>" +
+        '<div class="cal-grid">' + cells.join("") + "</div></div>");
+    }
+    var sel = App.calSelected || today;
+    var rec = checkins[sel];
+    var day = S.daily[sel] || {};
+    var detail = '<div class="cal-detail">' +
+      '<div class="cal-detail-date">' + sel.replace(/-/g, " / ") + "</div>" +
+      (rec ? '<span class="chip chip-green">已打卡</span>' : '<span class="chip chip-gray">未打卡</span>') +
+      (day.a ? '<span class="chip chip-blue">答题 ' + day.a + " 次</span>" : "") +
+      (day.a ? '<span class="chip chip-purple">正确率 ' + Math.round((day.c || 0) / (day.a || 1) * 100) + "%</span>" : "") +
+      '<div class="cal-detail-lines">' +
+        (rec ? "<span>当日完成 <b>" + (rec.words || 0) + "</b> 词（新词 <b>" + (rec.newWords || 0) + "</b> 个）</span>" : "") +
+        (rec && rec.ts ? "<span>打卡时间：<b>" + new Date(rec.ts).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + "</b></span>" : "") +
+        (!rec && !day.a ? "<span>这一天没有打卡 / 学习记录</span>" : "") +
+      "</div></div>";
+    return pageHead("CHECK-IN", "打卡日历", year + " 年 · 已打卡 " + totalYear + " 天（" + todayMonth + " 月 " + totalMonth + " 天）· 每天凌晨 4 点刷新学习日", '<div class="head-progress"><b>' + totalYear + "</b><span>今年已打卡</span></div>") +
+      '<div class="cal-top">' +
+        detail +
+        '<div class="cal-legend"><span><i class="lg checked"></i>已打卡</span><span><i class="lg studied"></i>有学习记录</span><span><i class="lg today"></i>今天</span><span>点任意日期查看当天记录</span></div>' +
+      "</div>" +
+      '<div class="cal-year-grid">' + cards.join("") + "</div>";
+  }
+
   /* ---------------- 统计与设置 ---------------- */
   function renderStats() {
     var st = D.getStats();
@@ -1109,7 +1208,7 @@
       return '<div class="eh-row"><span>' + (d.getMonth() + 1) + "/" + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + '</span><span>' + D.scopeLabel(e.scope) + '</span><b class="' + (e.score >= 60 ? "ok" : "bad") + '">' + e.score + " 分</b></div>";
     }).join("") + "</div></div>" : "";
     var accLabel = st.totalAnswered ? st.accuracy + "%" : "—";
-    return pageHead("STATS", "统计与设置", "进度只存在这个浏览器里，记得偶尔导出备份。") +
+    return pageHead("STATS", "统计与设置", "进度只存在这个浏览器里，记得偶尔导出备份。", '<a class="btn btn-secondary" href="#/calendar">' + icon("check", 16) + " 打卡日历</a>") +
       '<div class="stat-grid">' +
         '<div class="stat-tile"><span class="stat-ic green">' + icon("check", 18) + '</span><b class="stat-num">' + st.totalAnswered + '</b><span class="stat-label">累计答题</span></div>' +
         '<div class="stat-tile"><span class="stat-ic blue">' + icon("spark", 18) + '</span><b class="stat-num">' + accLabel + '</b><span class="stat-label">总正确率</span></div>' +
@@ -1183,6 +1282,8 @@
     var val = el.getAttribute("data-val");
     var id = el.getAttribute("data-id");
     switch (action) {
+      case "check-in": doCheckIn(el.getAttribute("data-scope") || "all"); return;
+      case "cal-day": App.calSelected = val; render(); (function () { var det = document.querySelector(".cal-detail"); if (det && det.scrollIntoView) { try { det.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} } })(); return;
       case "open-unit":
         S.settings.scope = val; D.save(); return;
       case "quick-practice":
@@ -1391,5 +1492,36 @@
   // 初始化
   AM.setRate(Number(S.settings.rate) || 0.9);
   if (!location.hash) location.replace("#/");
+  App.currentDay = D.todayKey();
   render();
+
+  // 每天凌晨 4 点自动刷新学习日（墨墨规则）：到期自动重置今天的状态并重新渲染
+  function checkDayRollover() {
+    var k = D.todayKey();
+    if (!App.currentDay) { App.currentDay = k; return; }
+    if (k !== App.currentDay) {
+      App.currentDay = k;
+      App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null; App.sheetOpen = false; App.calSelected = null;
+      clearExamTimer();
+      if (App.modal) closeModal();
+      render();
+      window.scrollTo(0, 0);
+      toast("新的一天开始啦（凌晨 4 点已刷新）");
+    }
+  }
+  function msToNextRollover() {
+    var now = new Date();
+    var t = new Date(now.getTime());
+    t.setHours(4, 0, 0, 0);
+    if (t.getTime() <= now.getTime()) t.setDate(t.getDate() + 1);
+    return t.getTime() - now.getTime() + 800;
+  }
+  function armRolloverTimer() {
+    setTimeout(function () { checkDayRollover(); armRolloverTimer(); }, msToNextRollover());
+  }
+  App.checkDayRollover = checkDayRollover;
+  setInterval(checkDayRollover, 30000);
+  armRolloverTimer();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkDayRollover(); });
+  window.addEventListener("focus", checkDayRollover);
 })();

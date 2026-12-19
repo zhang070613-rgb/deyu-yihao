@@ -54,8 +54,32 @@
     }
   }
 
+  var _actx = null;
+  function playDing() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
+      if (!_actx) _actx = new Ctx();
+      if (_actx.state === "suspended") _actx.resume();
+      var t = _actx.currentTime;
+      // 铃声：高音主音 + 两个泛音，指数衰减，像“叮”
+      var partials = [[1318.51, 0, 0.55], [1975.53, 0.012, 0.30], [2637.02, 0.024, 0.18], [3951.07, 0.036, 0.08]];
+      partials.forEach(function (p) {
+        var o = _actx.createOscillator(), g = _actx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(p[0], t + p[1]);
+        g.gain.setValueAtTime(0.0001, t + p[1]);
+        g.gain.exponentialRampToValueAtTime(p[2], t + p[1] + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + p[1] + 1.25);
+        o.connect(g); g.connect(_actx.destination);
+        o.start(t + p[1]); o.stop(t + p[1] + 1.3);
+      });
+      return true;
+    } catch (e) { return false; }
+  }
   window.AudioMgr = {
     stop: stop,
+    playDing: playDing,
     speak: speak,
     setRate: function (r) { currentRate = r; },
     getRate: function () { return currentRate; },

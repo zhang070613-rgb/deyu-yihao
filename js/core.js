@@ -84,9 +84,10 @@
     var card = fsrsCardFromStore(p.fsrs);
     var out = NS.fsrsScheduler.next(card, new Date(now), r);
     var c = out && out.card ? out.card : out;
-    // 认识后当天不再出现：保证下次到期至少在明天
-    var tomorrow = new Date(now); tomorrow.setHours(24, 0, 0, 0);
-    if (new Date(c.due).getTime() < tomorrow.getTime()) c.due = new Date(tomorrow.getTime());
+    // 认识后当天不再出现：保证下次到期至少在下一个学习日（凌晨 4 点）之后
+    var nextDay = new Date(now); nextDay.setHours(4, 0, 0, 0);
+    if (nextDay.getTime() <= now) nextDay.setDate(nextDay.getDate() + 1);
+    if (new Date(c.due).getTime() < nextDay.getTime()) c.due = new Date(nextDay.getTime());
     p.fsrs = fsrsCardToStore(c);
     p.due = p.fsrs.due;
     return p.fsrs;
@@ -99,14 +100,21 @@
     d = d || new Date();
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   };
-  NS.todayKey = function () { return NS.dateKey(new Date()); };
+  // 学习日：每天凌晨 4 点刷新（00:00–03:59 仍算前一天，和墨墨一致）
+  NS.dayKey = function (d) {
+    var x = new Date((d || new Date()).getTime());
+    if (x.getHours() < 4) x.setDate(x.getDate() - 1);
+    return NS.dateKey(x);
+  };
+  NS.todayKey = function () { return NS.dayKey(new Date()); };
   NS.lastNDays = function (n) {
     var out = [];
+    var t = NS.todayKey().split("-");
+    var base = new Date(+t[0], +t[1] - 1, +t[2], 12, 0, 0, 0);
     for (var i = n - 1; i >= 0; i--) {
-      var d = new Date();
-      d.setHours(12, 0, 0, 0);
+      var d = new Date(base.getTime());
       d.setDate(d.getDate() - i);
-      out.push({ key: NS.dateKey(d), date: d });
+      out.push({ key: NS.dayKey(d), date: d });
     }
     return out;
   };
@@ -141,6 +149,7 @@
       grammar: {},
       daily: {},
       exams: [],
+      checkins: {},
       settings: {
         dailyLearn: 20,
         dailyNew: 20,
@@ -169,6 +178,7 @@
     out.grammar = (s && s.grammar) || {};
     out.daily = (s && s.daily) || {};
     out.exams = (s && s.exams) || [];
+    out.checkins = (s && s.checkins) || {};
     var st = out.settings;
     if (st.dailyLearn == null) {
       var dn = Number(st.dailyNew);
@@ -456,8 +466,8 @@
       } else fresh++;
     });
     var dl = NS.dailyLearn();
-    // 墨墨规则：每日学习量 = 复习 + 新词；复习多时新词自动减少
-    var limit = Math.max(0, dl - newDone - due);
+    // 墨墨规则：每日学习量 = 复习 + 新词；今天已完成的词（含复习）也占用学习量，复习多时新词自动减少
+    var limit = Math.max(0, dl - doneToday - due);
     return { due: due, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, doneToday: doneToday, total: pool.length, dailyLearn: dl };
   };
   NS.buildMemorizeQueue = function (scope, opts) {
@@ -476,8 +486,10 @@
     });
     var fresh = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return !p || !p.seen; });
     var newDone = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.firstDay === today; }).length;
+    var doneToday = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.seen && p.lastDay === today && !p.repeatToday; }).length;
     var dl = NS.dailyLearn();
-    var limit = Math.max(0, dl - newDone - due.length);
+    // 今天已完成的词（新词 + 复习）已经占用的学习量也要扣掉，避免刚背完又冒出额外任务
+    var limit = Math.max(0, dl - doneToday - due.length);
     var q = due.concat(fresh.slice(0, limit));
     var free = false;
     if (!q.length) {
@@ -486,6 +498,11 @@
       free = true;
     }
     return { ids: q.map(function (w) { return w.id; }), free: free };
+  };
+  // 今日计划是否完成（到期复习清零 + 新词额度用完/无新词）
+  NS.isDayDone = function (scope) {
+    var mc = NS.memoCounts(scope);
+    return mc.due === 0 && mc.newRemaining === 0 && (mc.doneToday > 0 || mc.fresh === 0 || mc.dailyLearn === 0 || !!NS.state.checkins[NS.todayKey()]);
   };
   NS.pickModeForWord = function (w, mode) {
     if (mode === "mixed") {
