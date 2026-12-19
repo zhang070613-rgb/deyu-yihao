@@ -685,28 +685,24 @@
       checkinHTML +
       "</div>";
   }
-  function unitStatsHTML(scope, mode) {
-    var us = D.unitStats(scope, mode);
-    var label = (MODES[mode] || {}).label || mode;
-    var skipText = us.skipped ? ("需跳过 " + us.skipped + " 题") : "全部可默写，无需跳过";
-    var extra = "听音写词 / 听音写中文 / 看中文写德语 / 混合 都能练（" + us.usable + " 题全部可用）";
+  function unitStatsHTML(scope) {
+    var us = D.unitStats(scope);
     return '<div class="unit-stats">' +
       '<div class="us-title">' + esc(D.scopeLabel(scope)) + " · 题量统计</div>" +
       '<div class="us-nums">' +
         '<div><b>' + us.total + '</b><span>共多少题</span></div>' +
         '<div><b>' + us.words + '</b><span>单词</span></div>' +
         '<div><b>' + us.sentences + '</b><span>句子 / 短语</span></div>' +
-        '<div><b>' + us.skipped + '</b><span>需跳过</span></div>' +
-        '<div class="ok"><b>' + us.usable + '</b><span>实际可默写</span></div>' +
+        '<div class="ok"><b>' + us.usable + '</b><span>全部可默写</span></div>' +
       "</div>" +
-      '<div class="us-note">单词 ' + us.words + " + 句子/短语 " + us.sentences + " = 共 " + us.total + " 题；" + skipText + "；" + extra + "。</div>" +
+      '<div class="us-note">单词 ' + us.words + " + 句子/短语 " + us.sentences + " = 共 " + us.total + " 题；听音写词 / 听音写中文 / 看中文写德语 / 混合，所有题型都能练。</div>" +
       "</div>";
   }
   function practiceStartPlan() {
     var scope = S.settings.scope || "all";
     var mode = S.settings.mode || "listen-de";
     var pd = D.practiceToday();
-    var us = D.unitStats(scope, mode);
+    var us = D.unitStats(scope);
     var want = pd.remaining > 0 ? pd.remaining : (pd.target > 0 ? pd.target : 10);
     var useCnt = Math.max(0, Math.min(want, us.usable));
     var extraRound = pd.remaining <= 0;
@@ -732,7 +728,7 @@
     }
     var planNote = "";
     if (us.usable > 0 && !plan.extraRound && useCnt < pd.remaining) {
-      planNote = '<p class="hint-line">今日还差 ' + pd.remaining + " 题；这个单元在当前题型下只能出 " + us.usable + " 题，本轮先做 " + useCnt + " 题，做完可换单元或题型继续。</p>";
+      planNote = '<p class="hint-line">今日还差 ' + pd.remaining + " 题；这个单元只能出 " + us.usable + " 题，本轮先做 " + useCnt + " 题，做完可换单元继续。</p>";
     } else if (plan.extraRound && useCnt > 0) {
       planNote = '<p class="hint-line">今日默写目标已完成；想多练可以再来一组，额外练习也会继续累计。</p>';
     }
@@ -744,21 +740,21 @@
         '<span class="mode-radio">' + (mode === k ? icon("check", 14) : "") + "</span>" +
       "</button>";
     }).join("");
-    return pageHead("DICTATION", "听写 · 默写", "设好每日默写题量 → 选单元（会显示该单元题量统计）→ 选题型 → 开始默写。") +
+    return pageHead("DICTATION", "听写 · 默写", "设好每日默写题量 → 选单元 → 选题型 → 开始默写。") +
       practiceTodayPanel(pd, practiceChecked) +
       '<div class="panel">' +
         '<div class="panel-label">选择默写单元</div>' + scopePills() +
-        unitStatsHTML(plan.scope, plan.mode) +
+        unitStatsHTML(plan.scope) +
       "</div>" +
-      '<div class="panel-label" style="margin:0 0 10px">选择题型</div>' +
-      '<div class="mode-grid">' + cards + "</div>" +
       '<div class="panel">' +
-        '<div class="memo-limit-note" style="margin-bottom:14px">' + icon("cards", 16) + "<div><b>错题规则（和墨墨背词一致）：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；这个词会排到队尾，必须再写对 2 次才抵消、进度条才 +1；再错再加 2 次。写对 2 次后才算完成 1 题。今日默写进度达到上方目标后可以打卡。</div></div>" +
+        '<div class="panel-label">选择题型</div>' +
+        '<div class="mode-grid" style="margin-bottom:16px">' + cards + "</div>" +
+        '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>错题规则（和墨墨背词一致）：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排到队尾，必须再写对 2 次才抵消、进度条才 +1；再错再加 2 次。</div></div>" +
         '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice"' + (useCnt <= 0 ? " disabled" : "") + ">" + startLabel + "</button>" +
         planNote +
         (wrongN ? '<button class="btn btn-secondary btn-block" data-action="start-practice-wrong">只练错题（' + wrongN + " 个）</button>" : "") +
       "</div>" +
-      '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点、<b>词与词之间的空格</b>都不敏感（<b>derMann = der Mann</b>，<b>GutenTag = Guten Tag</b>）；但把空格插进单词中间（如 <b>Gu ten</b>、<b>de r Mann</b>）会判错并提示空格位置不对。ä/ö/ü/ß 可写 ae/oe/ue/ss，或按 Alt+A/O/U/S；复数两点 <b>-̈</b> 按 Alt+2。</div></div>";
+      '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点、<b>词与词之间的空格</b>都不敏感（<b>derMann = der Mann</b>）；但把空格插进单词中间（如 <b>Gu ten</b>）会判错并提示。ä/ö/ü/ß 可写 ae/oe/ue/ss，或按 Alt+A/O/U/S；复数两点 <b>-̈</b> 按 Alt+2。</div></div>";
   }
   function practiceKey(q) { return q.wordId + "|" + q.mode; }
   function requeuePractice(st, q) {

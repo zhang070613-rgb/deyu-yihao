@@ -619,17 +619,14 @@
     };
   };
   // 某个单元在某个题型下的题量统计（给默写页展示，数字必须自洽：词+句=总题数，可练+跳过=总题数）
-  NS.unitStats = function (scope, mode) {
+  NS.unitStats = function (scope) {
     var pool = NS.getScopeWords(scope);
-    var total = pool.length, words = 0, sentences = 0, placeholder = 0, longSent = 0;
+    var total = pool.length, words = 0, sentences = 0;
     pool.forEach(function (w) {
-      var isSent = /\s/.test(w.bare || "");
-      if (isSent) sentences++; else words++;
-      if (w.placeholder) placeholder++;
-      if (!w.placeholder && !w.short) longSent++;
+      if (/\s/.test(w.bare || "")) sentences++; else words++;
     });
-    // 词库已清理：所有内容都能听写、默写、看中文写德语，无需跳过任何题
-    return { total: total, words: words, sentences: sentences, placeholder: placeholder, longSent: longSent, skipped: 0, usable: total, typingMode: false };
+    // 词库已清理：全部内容都能听写、默写、看中文写德语
+    return { total: total, words: words, sentences: sentences, usable: total };
   };
   NS.recordPractice = function (correct) {
     var k = NS.todayKey();
