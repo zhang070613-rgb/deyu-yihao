@@ -135,11 +135,11 @@
       (sub ? '<p class="page-sub">' + sub + "</p>" : "") +
       "</div>" + (right || "") + "</div>";
   }
-  function sessionTop(closeAction, pct, idx, total, extra) {
+  function sessionTop(closeAction, pct, idx, total, extra, countPrefix) {
     return '<div class="session-top">' +
       '<button class="icon-btn" data-action="' + closeAction + '" aria-label="退出">' + icon("x", 22) + "</button>" +
       '<div class="session-bar">' + bar(pct) + "</div>" +
-      '<div class="session-count">' + idx + " / " + total + "</div>" +
+      '<div class="session-count">' + (countPrefix || "") + idx + " / " + total + "</div>" +
       (extra || "") +
       "</div>";
   }
@@ -357,7 +357,9 @@
     var scope = S.settings.scope || "all";
     var q = D.buildMemorizeQueue(scope);
     if (!q.ids.length) { toast("今天没有可学内容：每日学习量为 0 且没有到期复习，把学习量调大一点即可"); return; }
-    App.memo = { scope: scope, queue: q.ids, idx: 0, flipped: false, results: { know: 0, fuzzy: 0, unknown: 0 }, free: q.free, repeat: {}, done: false };
+    var planSet = {};
+    q.ids.forEach(function (id) { planSet[id] = true; });
+    App.memo = { scope: scope, queue: q.ids.slice(), idx: 0, flipped: false, results: { know: 0, fuzzy: 0, unknown: 0 }, free: q.free, done: false, planSet: planSet, planTotal: q.ids.length, doneSet: {} };
     goRoute("#/memorize");
   }
   function dailyLearnInput() {
@@ -403,8 +405,9 @@
     if (m.done) return renderMemoSummary();
     var w = D.byId[m.queue[m.idx]];
     if (!w) { m.done = true; return renderMemoSummary(); }
-    var pct = pctOf(m.idx, m.queue.length);
-    return sessionTop("close-memo", pct, m.idx + 1, m.queue.length) +
+    var doneCount = Object.keys(m.doneSet || {}).length;
+    var pct = pctOf(Math.min(doneCount, m.planTotal), m.planTotal);
+    return sessionTop("close-memo", pct, doneCount, m.planTotal, "", "已完成 ") +
       '<div class="memo-wrap">' +
         (m.free ? '<div class="session-note">今日任务已完成，正在自由复习</div>' : "") +
         '<button class="memo-card ' + (m.flipped ? "is-flipped" : "") + '" data-action="flip-card" aria-label="翻面">' +
@@ -424,7 +427,7 @@
               '<button class="rate-btn fuzzy" data-action="rate-word" data-val="fuzzy"><span class="rate-key">2</span>模糊</button>' +
               '<button class="rate-btn know" data-action="rate-word" data-val="know"><span class="rate-key">3</span>认识</button>' +
             "</div>"
-          : '<p class="memo-tip">' + (m.free ? "凭印象回想它的完整形式和意思" : "先在心里回想，再点卡片核对") + "</p>") +
+          : '<p class="memo-tip">' + (m.free ? "凭印象回想它的完整形式和意思" : "先在心里回想，再点卡片核对") + " · 只有「认识」才推进进度，模糊 / 不认识会排到队尾再背一次" + "</p>") +
       "</div>";
   }
   function flipMemo() {
@@ -451,9 +454,14 @@
     var id = m.queue[m.idx];
     D.rateWord(id, rating);
     m.results[rating] = (m.results[rating] || 0) + 1;
-    if (rating === "unknown") {
-      m.repeat[id] = (m.repeat[id] || 0) + 1;
-      if (m.repeat[id] <= 1) m.queue.push(id);
+    if (rating === "know") {
+      // 只有「认识」才推进进度（同一个词只算一次）
+      if (m.planSet[id] && !m.doneSet[id]) m.doneSet[id] = true;
+    } else {
+      // 「模糊 / 不认识」进度不加：这个词排到队尾重新出现，直到点「认识」才算完成
+      var pending = {};
+      for (var j = m.idx + 1; j < m.queue.length; j++) pending[m.queue[j]] = true;
+      if (!pending[id]) m.queue.push(id);
     }
     m.idx++;
     m.flipped = false;
