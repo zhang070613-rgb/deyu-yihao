@@ -441,6 +441,11 @@
     if (!u) return { ok: false, empty: true };
     var candidates = [{ text: word.answer, kind: "full" }];
     (word.alts || []).forEach(function (a) { candidates.push({ text: a, kind: "alt" }); });
+    // 界面上显示的完整写法也必须判对（如 mein, meine / Wie geht es dir? / Wie geht's dir?）
+    if (word.de && foldDe(word.de) !== foldDe(word.answer)) {
+      var seenDe = candidates.some(function (c) { return foldDe(c.text) === foldDe(word.de); });
+      if (!seenDe) candidates.push({ text: word.de, kind: "full" });
+    }
     // 名词也接受带复数标注的词典写法：der Mann, -̈er（以及旧写法 der Mann, ¨-er）
     if (word.kind === "noun" && word.pluralRaw) {
       var pr = String(word.pluralRaw);
