@@ -427,11 +427,13 @@
     else location.hash = hash;
   }
   function openMemoSession(kind, unitNo, ids) {
-    var planSet = {}, retry = {};
+    var planSet = {}, retry = {}, reviewSet = {};
     var today = D.todayKey();
     ids.forEach(function (id) {
       planSet[id] = true;
       var p = D.getProg(id);
+      // 以前背过（learned）的词 → 复习词；否则是新词
+      if (p && p.learned) reviewSet[id] = true;
       // 今天已经点过模糊/忘记、还欠「认识」的词 → 标记为本单元巩固
       if (p && !p.suspended && p.repeatToday && p.lastDay === today) retry[id] = true;
     });
@@ -439,7 +441,7 @@
       kind: kind, unit: unitNo, scope: "all",
       queue: ids.slice(), idx: 0, flipped: false,
       results: { know: 0, fuzzy: 0, forget: 0, suspend: 0 },
-      free: false, done: false, planSet: planSet, planTotal: ids.length, doneSet: {}, retry: retry
+      free: false, done: false, planSet: planSet, planTotal: ids.length, doneSet: {}, retry: retry, reviewSet: reviewSet
     };
     goRoute("#/memorize");
   }
@@ -548,13 +550,13 @@
     var rules = '<details class="memo-rules">' +
         "<summary>背词规则说明</summary>" +
         "<ul class='rule-list'>" +
-        "<li>每个词正面只显示单词，点开卡片看完整形式、中文和发音。</li>" +
-        "<li><b>认识</b>：今天这个词背过了；还欠账时每点一次「认识」还 1 次。</li>" +
-        "<li><b>模糊</b>：欠 2 次「认识」；<b>忘记</b>：欠 3 次「认识」。欠账还清前这个词会排在本单元最后——背完本单元的其它词马上巩固，不拖到后面单元。</li>" +
-        "<li><b>熟知</b>：已完全掌握，以后永远不再安排。</li>" +
-        "<li>欠账清零 = 背过这个词，计入<b>总进度</b>（主流程、单元单独背都算，每个词只算一次）。</li>" +
-        "<li><b>今日目标 = 复习 + 新词</b>：到期复习优先占名额，剩下的名额自动分配给新词；复习多了，新词自动变少。单元单独背不占今日目标。</li>" +
-        "<li><b>复习时间按认识程度安排</b>：新词第一次反馈——<b>认识 → 7 天后</b>复习；<b>模糊 / 忘记 → 第二天</b>复习（当天仍会先在本单元里巩固）；之后由 FSRS 按记忆稳定性自动拉长间隔（和 Anki 同一套算法）。</li>" +
+        "<li><b>今日目标 = 复习 + 新词</b>：到期复习优先占名额，剩下的名额自动给新词（比如目标 100、到期复习 7 → 复习 7 + 新词 93）。</li>" +
+        "<li><b>复习时间按认识程度排</b>：新词第一次反馈——<b>认识 → 7 天后</b>复习；<b>模糊 / 忘记 → 第二天</b>复习。到期复习的词：<b>认识</b> → 下次间隔由 FSRS 自动拉长；<b>模糊 / 忘记 → 明天</b>再复习；<b>熟知</b> → 以后永远不再复习。</li>" +
+        "<li><b>当天规则</b>：点「认识」当天就算背完；点「模糊」欠 2 次「认识」、点「忘记」欠 3 次「认识」，每点一次「认识」还 1 次，欠账清零才算完成。欠账的词排在本单元最后——本单元其它词背完马上巩固，不拖到后面单元。</li>" +
+        "<li><b>卡片标记</b>：卡片上橙色「复习词」= 以前背过、今天到期要复习的词；蓝色「新词」= 第一次背的词。</li>" +
+        "<li><b>总进度</b>：欠账清零 = 背过这个词，计入总进度 X / 246（主流程和单元单独背都算，每个词只算一次）。</li>" +
+        "<li><b>单元单独背</b>：点旁边单元直接背这一课，也计入总进度，但不占今日目标。</li>" +
+        "<li>每天凌晨 4 点刷新学习日（0:00–3:59 还算前一天）；进度只存在本机浏览器，换设备前请先导出备份。</li>" +
         "</ul></details>";
 
     return pageHead("MEMORIZE", "墨墨背词", "设置今日目标 → 点「开始背」→ 先复习到期的词，再按单元顺序背新词；想单独背哪一课，点旁边的小列表。") +
@@ -597,10 +599,13 @@
     var pct = pctOf(Math.min(doneCount, m.planTotal), m.planTotal);
     var progNow = D.getProg(w.id);
     var debtNow = (progNow && progNow.debtDay === D.todayKey() && !progNow.suspended && progNow.repeatToday) ? (progNow.debt || 0) : 0;
+    var isRevWord = !!(progNow && progNow.learned);
+    var cardTag = '<span class="memo-card-tag ' + (isRevWord ? "review" : "new") + '">' + (isRevWord ? "复习词" : "新词") + "</span>";
     return sessionTop("close-memo", pct, doneCount, m.planTotal, "", "已完成 ") +
       '<div class="memo-wrap">' +
         memoCtxLine(m, w) +
         '<button class="memo-card ' + (m.flipped ? "is-flipped" : "") + '" data-action="flip-card" aria-label="翻面">' +
+          cardTag +
           (m.flipped
             ? '<div class="memo-back">' +
                 (w.de !== w.bare ? '<div class="memo-label">完整形式</div><div class="memo-full">' + esc(w.de) + "</div>" : "") +
@@ -681,6 +686,14 @@
       onOk: function () { if (App.memo === m && !m.done && m.flipped) rateMemo("suspend"); }
     });
   }
+  function doneSplitText(m) {
+    var rev = 0, nw = 0;
+    Object.keys(m.doneSet || {}).forEach(function (id) {
+      if (m.reviewSet && m.reviewSet[id]) rev++; else nw++;
+    });
+    if (!rev && !nw) return "";
+    return " 本次完成：复习 " + rev + " 个 + 新词 " + nw + " 个。";
+  }
   function renderMemoSummary() {
     var m = App.memo;
     var r = m.results;
@@ -701,11 +714,11 @@
           ? '<div class="result-score-line"><b>' + mainDone + "</b><span>/ " + dl + " 词 · 今日目标</span></div>"
           : "";
       }
-      note = "总进度：已背 " + learned + " / " + totalWords + " 词。" + (dayDone ? "" : "今日目标还差 " + Math.max(0, dl - mainDone) + " 个词。");
+      note = "总进度：已背 " + learned + " / " + totalWords + " 词。" + (dayDone ? "" : "今日目标还差 " + Math.max(0, dl - mainDone) + " 个词。") + doneSplitText(m);
     } else if (m.kind === "unit") {
       title = "单独背完成";
       scoreLine = '<div class="result-score-line"><b>' + learned + "</b><span>/ " + totalWords + " 词 · 总进度</span></div>";
-      note = "单元单独背也计入总进度，但不占今日目标。";
+      note = "单元单独背也计入总进度，但不占今日目标。" + doneSplitText(m);
     } else {
       title = "到期复习完成";
       note = "到期复习不改总进度，只按 FSRS 更新下次复习时间。";

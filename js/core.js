@@ -336,6 +336,11 @@
           p.fsrs.due = firstRev.getTime();
           p.fsrs.scheduled_days = firstGap;
           p.due = p.fsrs.due;
+        } else if (rating === "fuzzy" || rating === "forget") {
+          // 到期复习的词点模糊/忘记：明天（下个学习日 4 点）必须再复习（不超过 FSRS 给的更短间隔）
+          var ndFz = new Date(now); ndFz.setHours(4, 0, 0, 0);
+          if (ndFz.getTime() <= now) ndFz.setDate(ndFz.getDate() + 1);
+          if (p.fsrs.due > ndFz.getTime()) { p.fsrs.due = ndFz.getTime(); p.fsrs.scheduled_days = 1; p.due = p.fsrs.due; }
         }
         // 新的一天重新开始计欠账
         p.debt = 0;
