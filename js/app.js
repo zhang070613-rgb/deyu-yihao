@@ -427,13 +427,19 @@
     else location.hash = hash;
   }
   function openMemoSession(kind, unitNo, ids) {
-    var planSet = {};
-    ids.forEach(function (id) { planSet[id] = true; });
+    var planSet = {}, retry = {};
+    var today = D.todayKey();
+    ids.forEach(function (id) {
+      planSet[id] = true;
+      var p = D.getProg(id);
+      // 今天已经点过模糊/忘记、还欠「认识」的词 → 标记为本单元巩固
+      if (p && !p.suspended && p.repeatToday && p.lastDay === today) retry[id] = true;
+    });
     App.memo = {
       kind: kind, unit: unitNo, scope: "all",
       queue: ids.slice(), idx: 0, flipped: false,
       results: { know: 0, fuzzy: 0, forget: 0, suspend: 0 },
-      free: false, done: false, planSet: planSet, planTotal: ids.length, doneSet: {}
+      free: false, done: false, planSet: planSet, planTotal: ids.length, doneSet: {}, retry: retry
     };
     goRoute("#/memorize");
   }
@@ -537,7 +543,7 @@
         "<ul class='rule-list'>" +
         "<li>每个词正面只显示单词，点开卡片看完整形式、中文和发音。</li>" +
         "<li><b>认识</b>：今天这个词背过了；还欠账时每点一次「认识」还 1 次。</li>" +
-        "<li><b>模糊</b>：欠 2 次「认识」；<b>忘记</b>：欠 3 次「认识」。欠账还清前这个词会排到队尾再出现。</li>" +
+        "<li><b>模糊</b>：欠 2 次「认识」；<b>忘记</b>：欠 3 次「认识」。欠账还清前这个词会排在本单元最后——背完本单元的其它词马上巩固，不拖到后面单元。</li>" +
         "<li><b>熟知</b>：已完全掌握，以后永远不再安排。</li>" +
         "<li>欠账清零 = 背过这个词，计入<b>总进度</b>（主流程、单元单独背都算，每个词只算一次）。</li>" +
         "<li><b>今日目标</b>只算「开始背」主流程背的词；单元单独背不占今日目标。</li>" +
@@ -563,6 +569,11 @@
     if (m.kind === "unit") parts.push('<span class="memo-ctx-kind unit">单独背 · 计入总进度</span>');
     else if (m.kind === "review") parts.push('<span class="memo-ctx-kind review">到期复习</span>');
     else parts.push('<span class="memo-ctx-kind">今日目标 ' + D.mainDoneToday() + " / " + D.dailyLearn() + "</span>");
+    if (m.retry && m.retry[w.id]) {
+      var pr = D.getProg(w.id);
+      var debt = (pr && pr.debtDay === D.todayKey() && !pr.suspended) ? (pr.debt || 0) : 0;
+      parts.push('<span class="memo-ctx-kind retry">本单元巩固' + (debt > 0 ? " · 还欠 " + debt + " 次「认识」" : "") + "</span>");
+    }
     return '<div class="memo-ctx">' + parts.join("") + "</div>";
   }
   function renderMemoSession() {
@@ -609,6 +620,7 @@
   function rateMemo(rating) {
     var m = App.memo; if (!m || m.done || !m.flipped) return;
     var id = m.queue[m.idx];
+    var prevWasRetry = !!(m.retry && m.retry[id]);
     var res = D.rateWord(id, rating);
     m.results[rating] = (m.results[rating] || 0) + 1;
     if (res.completed) {
@@ -617,17 +629,34 @@
       if (m.planSet[id] && !m.doneSet[id]) m.doneSet[id] = true;
       D.save();
     } else {
-      // 还有欠账：进度不加，排到队尾再背
+      // 还有欠账：进度不加，排到「本单元」队尾（趁热打铁：本单元剩余词背完立刻巩固，不拖到后面单元）
+      m.retry = m.retry || {};
+      m.retry[id] = true;
       var pending = {};
       for (var j = m.idx + 1; j < m.queue.length; j++) pending[m.queue[j]] = true;
-      if (!pending[id]) m.queue.push(id);
-      if (rating === "know") toast("还欠 " + res.debt + " 次「认识」才能完成，已排到队尾");
-      else if (rating === "fuzzy") toast("模糊：欠 2 次「认识」，已排到队尾");
-      else if (rating === "forget") toast("忘记：欠 3 次「认识」，已排到队尾");
+      if (!pending[id]) {
+        var unitOf = function (wid) { var x = D.byId[wid]; return x ? x.unit : 0; };
+        var myUnit = unitOf(id);
+        var at = -1;
+        for (var k = m.queue.length - 1; k > m.idx; k--) {
+          if (unitOf(m.queue[k]) === myUnit) { at = k + 1; break; }
+        }
+        if (at < 0) at = m.idx + 1; // 本单元没有别的词了 → 紧接着再背
+        m.queue.splice(at, 0, id);
+      }
+      if (rating === "know") toast("还欠 " + res.debt + " 次「认识」才能完成，本单元最后再背");
+      else if (rating === "fuzzy") toast("模糊：欠 2 次「认识」，本单元最后再背");
+      else if (rating === "forget") toast("忘记：欠 3 次「认识」，本单元最后再背");
     }
     m.idx++;
     m.flipped = false;
     if (m.idx >= m.queue.length) m.done = true;
+    // 本单元新词背完 → 进入本单元巩固，提示一下
+    if (!m.done && res.completed && !prevWasRetry && m.retry && m.retry[m.queue[m.idx]]) {
+      var nx = D.byId[m.queue[m.idx]];
+      var nxPos = nx ? D.posInUnit(nx.id) : null;
+      toast("「" + (nxPos ? nxPos.unitName : "本单元") + "」新词背完了，接着巩固还欠「认识」的词");
+    }
     render();
   }
   function requestSuspend() {

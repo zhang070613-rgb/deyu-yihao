@@ -894,6 +894,7 @@ a { color: var(--blue); }
 .memo-ctx-kind { padding: 4px 10px; border-radius: 999px; background: var(--bg-soft); color: var(--ink-2); font-size: 12px; font-weight: 600; }
 .memo-ctx-kind.unit { background: var(--blue-soft); color: #0064c8; }
 .memo-ctx-kind.review { background: var(--orange-soft); color: #c96a00; }
+.memo-ctx-kind.retry { background: #fff3e0; color: #b45309; }
 @media (max-width: 900px) {
   .memo-layout { grid-template-columns: 1fr; gap: 14px; }
   .memo-side { order: 2; }
