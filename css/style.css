@@ -919,3 +919,5 @@ a { color: var(--blue); }
 .memo-card-tag.review { background: var(--orange-soft); color: #b45309; border: 1px solid #ffd9a8; }
 .memo-card-tag.new { background: var(--blue-soft); color: #0064c8; border: 1px solid #c5e0fb; }
 .memo-keys { text-align: center; color: var(--ink-3); font-size: 12px; margin: 8px 0 0; line-height: 1.6; }
+.memo-undo { margin-top: 16px; border: 0; background: transparent; color: var(--ink-2); font: 600 13px var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: 999px; transition: background .15s, color .15s; }
+.memo-undo:hover { background: var(--bg-soft); color: var(--ink); }

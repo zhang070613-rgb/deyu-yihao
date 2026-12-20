@@ -626,6 +626,7 @@
             '<button class="rate-suspend" data-action="rate-word" data-val="suspend"><span class="rate-key">4</span><b>熟知</b> · 已完全掌握，以后不再复习</button>'
           : '<p class="memo-tip">先在心里回想，再点卡片核对 · 欠账清零（认识 / 熟知）才计入总进度</p>' +
             '<p class="memo-keys">键盘：空格 / Enter 翻面 · 翻面后 Enter 或 3 = 认识 · 2 模糊 · 1 忘记 · 4 熟知 · L 听发音</p>') +
+        (m.undo ? '<button type="button" class="memo-undo" data-action="undo-memo">' + icon("chevronL", 15) + " 返回上一张（点错了可重选一次）</button>" : "") +
       "</div>";
   }
   function flipMemo() {
@@ -639,6 +640,14 @@
     var m = App.memo; if (!m || m.done || !m.flipped) return;
     var id = m.queue[m.idx];
     var prevWasRetry = !!(m.retry && m.retry[id]);
+    // 返回上一张用的快照（整份进度 + 会话状态），只保留最近一次
+    var undoSnap = {
+      state: JSON.stringify(D.state),
+      queue: m.queue.slice(), idx: m.idx,
+      results: JSON.parse(JSON.stringify(m.results)),
+      doneSet: JSON.parse(JSON.stringify(m.doneSet || {})),
+      retry: JSON.parse(JSON.stringify(m.retry || {}))
+    };
     var res = D.rateWord(id, rating);
     m.results[rating] = (m.results[rating] || 0) + 1;
     if (res.completed) {
@@ -675,7 +684,21 @@
       var nxPos = nx ? D.posInUnit(nx.id) : null;
       toast("「" + (nxPos ? nxPos.unitName : "本单元") + "」新词背完了，接着巩固还欠「认识」的词");
     }
+    m.undo = undoSnap;
     render();
+  }
+  // 返回上一张（只允许往回倒一次）：恢复上一次评分前的进度和卡片，让用户重新选一次
+  function undoMemo() {
+    var m = App.memo; if (!m || !m.undo) return;
+    var u = m.undo;
+    try { D.state = D.normalizeState(JSON.parse(u.state)); }
+    catch (e) { toast("返回失败，请重试"); return; }
+    S = D.state; D.save();
+    m.queue = u.queue; m.idx = u.idx; m.results = u.results;
+    m.doneSet = u.doneSet; m.retry = u.retry;
+    m.done = false; m.flipped = true; m.undo = null; // 只能倒一次，倒完就不能再倒
+    render();
+    toast("已返回上一张，重新选一次吧");
   }
   function requestSuspend() {
     var m = App.memo; if (!m || m.done || !m.flipped) return;
@@ -766,6 +789,7 @@
       "<h2>" + title + "</h2>" + scoreLine + nums +
       '<p class="result-note">共作答 ' + totalAns + " 次。" + note + "</p>" +
       checkinCard + actions +
+      (m.undo ? '<div class="result-actions"><button class="btn btn-ghost" data-action="undo-memo">' + icon("chevronL", 15) + " 返回上一张重选</button></div>" : "") +
       "</div>";
   }
 
@@ -1737,6 +1761,7 @@
       case "flip-card": flipMemo(); return;
       case "rate-word": if (val === "suspend") requestSuspend(); else rateMemo(val); return;
       case "close-memo": App.memo = null; render(); return;
+      case "undo-memo": undoMemo(); return;
       case "memo-again": App.memo = null; startMemo(); return;
 
       case "start-practice": {
