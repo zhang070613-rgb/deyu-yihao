@@ -68,7 +68,7 @@ async def main():
         check(stats["dup"] == 0, "题目 id 无重复")
         check(stats["badN"] == 0, "所有题目格式合法（choice 4 唯一选项/答案索引合法；fill 有 ___ 且答案非空；有解析）" + str(stats["bad"]))
         body = await page.locator("body").inner_text()
-        check("未练习" in body and "题" in body, "语法目录显示每章题数")
+        check("已练 0 /" in body and "题" in body, "语法目录卡片显示每章进度/题数（已练 0 / N 题）")
         await page.screenshot(path=os.path.join(os.environ.get("TEMP", "."), "deyu_shots_v2", "24_grammar_list.png"), full_page=True)
 
         print("== 2. 章节页：题库数 + 自定义题量 ==")
@@ -118,7 +118,7 @@ async def main():
         await page.click('[data-action="start-g-quiz"]')
         await page.wait_for_timeout(250)
         n0 = await page.evaluate("App.gQuiz.questions.length")
-        check(n0 == bank, "题量 0 → 练全部题库 %d 题" % n0)
+        check(n0 == bank - 7, "题量 0 → 今天剩余没做过的全部 %d 题（题库 %d，今天已做过 7 题不重复出）" % (n0, bank))
         await page.click('[data-action="gq-close"]')
         await page.wait_for_timeout(200)
         inp = page.locator('input[data-setting="grammarCount"]')
@@ -126,7 +126,7 @@ async def main():
         await page.click('[data-action="start-g-quiz"]')
         await page.wait_for_timeout(250)
         n9 = await page.evaluate("App.gQuiz.questions.length")
-        check(n9 == bank, "题量 999 > 题库 → 本次全练 %d 题（不重复、不越界）" % n9)
+        check(n9 == bank - 7, "题量 999 → 今天剩余 %d 题全练（不重复、不越界）" % n9)
         await page.click('[data-action="gq-close"]')
         await page.wait_for_timeout(200)
 

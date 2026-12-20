@@ -160,6 +160,7 @@
       wrongVocab: {},
       wrongGrammar: {},
       grammar: {},
+      grammarQ: {},
       daily: {},
       exams: [],
       checkins: {},
@@ -195,6 +196,7 @@
     out.wrongVocab = (s && s.wrongVocab) || {};
     out.wrongGrammar = (s && s.wrongGrammar) || {};
     out.grammar = (s && s.grammar) || {};
+    out.grammarQ = (s && s.grammarQ) || {};
     out.daily = (s && s.daily) || {};
     out.exams = (s && s.exams) || [];
     out.checkins = (s && s.checkins) || {};
@@ -424,6 +426,44 @@
   };
   NS.removeWrongGrammar = function (qid) {
     if (NS.state.wrongGrammar[qid]) { delete NS.state.wrongGrammar[qid]; NS.save(); }
+  };
+  // 每道语法题的练习记录（今天做过的今天不再出；progress 显示 已练/总数）
+  NS.recordGrammarQ = function (qid, ok) {
+    if (!NS.gQById[qid]) return;
+    var gq = NS.state.grammarQ || (NS.state.grammarQ = {});
+    var e = gq[qid] || (gq[qid] = { n: 0, right: 0, wrong: 0, lastDay: null });
+    e.n += 1;
+    if (ok) e.right += 1; else e.wrong += 1;
+    e.lastDay = NS.todayKey();
+    NS.save();
+  };
+  NS.grammarProgress = function (chapterId) {
+    var ch = NS.gById[chapterId];
+    if (!ch) return { total: 0, done: 0, todayDone: 0 };
+    var gq = NS.state.grammarQ || {};
+    var today = NS.todayKey();
+    var done = 0, todayDone = 0;
+    ch.questions.forEach(function (q) {
+      var e = gq[q.id];
+      if (e && e.n > 0) { done++; if (e.lastDay === today) todayDone++; }
+    });
+    return { total: ch.questions.length, done: done, todayDone: todayDone };
+  };
+  // 语法抽题：今天做过的今天不再出；先出从没练过的（乱序），不够再出以前练过、今天没练的（乱序）
+  NS.pickGrammarQuestions = function (chapterId, want) {
+    var ch = NS.gById[chapterId];
+    if (!ch) return [];
+    var gq = NS.state.grammarQ || {};
+    var today = NS.todayKey();
+    var unseen = [], seen = [];
+    ch.questions.forEach(function (q) {
+      var e = gq[q.id];
+      if (e && e.lastDay === today) return;
+      if (!e || !e.n) unseen.push(q); else seen.push(q);
+    });
+    var pool = NS.shuffle(unseen).concat(NS.shuffle(seen));
+    if (want > 0 && want < pool.length) pool = pool.slice(0, want);
+    return pool;
   };
   NS.recordGrammar = function (chapterId, right, total) {
     var g = NS.state.grammar[chapterId] || (NS.state.grammar[chapterId] = { best: 0, bestTotal: total, done: 0, right: 0, total: 0 });

@@ -1335,7 +1335,11 @@
       return '<a class="g-card" href="#/grammar/' + ch.id + '" style="--gc:' + color + '">' +
         '<span class="g-card-no">' + ch.no + "</span>" +
         '<div class="g-card-body"><div class="g-card-title">' + esc(ch.title) + '</div><div class="g-card-de">' + esc(ch.de) + "</div><p>" + esc(ch.summary) + "</p>" +
-        '<div class="g-card-foot">' + (done ? '<span class="g-best">' + icon("check", 13) + " 最佳 " + g.best + " / " + g.bestTotal + "</span><span>练过 " + g.done + " 次</span>" : '<span class="g-todo">未练习 · ' + ch.questions.length + " 题</span>") + "</div></div>" +
+        '<div class="g-card-foot">' + (function () {
+          var gp = D.grammarProgress(ch.id);
+          return (done ? '<span class="g-best">' + icon("check", 13) + " 最佳 " + g.best + " / " + g.bestTotal + "</span>" : "") +
+            '<span class="g-todo">已练 ' + gp.done + " / " + gp.total + " 题" + (gp.todayDone ? " · 今日 " + gp.todayDone : "") + "</span>";
+        })() + "</div></div>" +
       "</a>";
     }).join("");
     return pageHead("GRAMMAR", "语法 13 章", "按《当代大学德语1》的语法骨架排好，每章先讲后练。", '<div class="head-progress"><b>' + stats.grammarDone + " / 13</b><span>章已练</span></div>") +
@@ -1375,6 +1379,7 @@
     if (!ch) return pageHead("GRAMMAR", "没找到这一章", "") + '<a class="btn btn-secondary" href="#/grammar">返回语法目录</a>';
     var g = S.grammar[ch.id];
     var done = g && g.done > 0;
+    var gp = D.grammarProgress(ch.id);
     return '<a class="back-link" href="#/grammar">' + icon("chevronL", 16) + " 语法目录</a>" +
       '<div class="g-hero" style="--gc:' + unitColors(parseInt(ch.no, 10)) + '">' +
         '<div class="g-hero-no">' + ch.no + "</div>" +
@@ -1382,7 +1387,10 @@
       "</div>" +
       '<article class="g-article">' + renderSections(ch) + "</article>" +
       '<div class="g-practice-cta">' +
-        "<div><b>专项练习 · 题库共 " + ch.questions.length + " 题（AI 按知识点出题）</b><span>" + (done ? "上次最佳 " + g.best + " / " + g.bestTotal + " · 已练 " + g.done + " 次" : "选择题 + 填空题，做完立刻出解析") + "</span></div>" +
+        "<div><b>专项练习 · 题库共 " + ch.questions.length + " 题（AI 按知识点出题）</b><span>" + (done ? "上次最佳 " + g.best + " / " + g.bestTotal + " · 已练 " + g.done + " 次" : "选择题 + 填空题，做完立刻出解析") + "</span>" +
+          '<div class="g-prog-line">已练过 <b>' + gp.done + "</b> / " + gp.total + " 题 · 今日已练 <b>" + gp.todayDone + "</b> 题" + (gp.todayDone >= gp.total ? " · 今天全部练完了，明天再来" : "") + "</div>" +
+          bar(pctOf(gp.done, gp.total), "bar-thin") +
+        "</div>" +
         '<div class="g-count-field"><label>本次题量</label><input type="number" class="num-input" data-setting="grammarCount" min="0" max="500" step="1" inputmode="numeric" value="' + grammarCount() + '"><span>题（0 = 全部）</span></div>' +
         '<button class="btn btn-primary btn-lg" data-action="start-g-quiz" data-id="' + ch.id + '">开始练习</button>' +
       "</div>" +
@@ -1398,12 +1406,15 @@
   function startGQuiz(context, chapterId, questions, title) {
     var qs;
     if (context === "chapter") {
-      var ch = D.gById[chapterId];
-      var bank = (questions || ch.questions).slice();
-      qs = D.shuffle(bank);
       var want = grammarCount();
-      if (want > 0 && want < qs.length) qs = qs.slice(0, want);
-      else if (want > qs.length) toast("本章题库共 " + qs.length + " 题，本次全练");
+      if (questions) {
+        qs = D.shuffle(questions.slice());
+        if (want > 0 && want < qs.length) qs = qs.slice(0, want);
+      } else {
+        // 今天做过的今天不再出；没练过的先出，练过的排后面
+        qs = D.pickGrammarQuestions(chapterId, want);
+        if (!qs.length) { toast("这一章的题今天已经全部练过了，明天再来吧"); render(); return; }
+      }
     } else {
       var ids = Object.keys(S.wrongGrammar);
       qs = D.shuffle(ids.map(function (id) { return D.gQById[id]; }).filter(Boolean));
@@ -1465,6 +1476,7 @@
       answer = q.a.join(" / ");
     }
     g.checked = { ok: ok, your: your, answer: answer };
+    D.recordGrammarQ(q.id, ok);
     if (ok) {
       g.correct++;
       if (g.context === "wrong") D.removeWrongGrammar(q.id);
