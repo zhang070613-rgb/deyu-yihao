@@ -151,6 +151,7 @@
       exams: [],
       checkins: {},
       dayDone: {},
+      mainDaily: {},
       practiceDaily: {},
       settings: {
         dailyLearn: 20,
@@ -184,7 +185,14 @@
     out.exams = (s && s.exams) || [];
     out.checkins = (s && s.checkins) || {};
     out.dayDone = (s && s.dayDone) || {};
+    out.mainDaily = (s && s.mainDaily) || {};
     out.practiceDaily = (s && s.practiceDaily) || {};
+    // 旧数据迁移：以前「背完了」的词 → learned（计入总进度）。优先按 dayDone 账本/熟知/当天已清欠账判断。
+    var doneEver = {};
+    Object.keys(out.dayDone).forEach(function (d) {
+      var rec = out.dayDone[d] || {};
+      Object.keys(rec).forEach(function (id) { if (rec[id]) doneEver[id] = true; });
+    });
     var st = out.settings;
     if (st.dailyLearn == null) {
       var dn = Number(st.dailyNew);
@@ -208,6 +216,7 @@
       if (p.debt == null) p.debt = 0;
       if (p.debtDay == null) p.debtDay = null;
       if (p.lastDay == null) p.lastDay = p.last ? NS.dateKey(new Date(p.last)) : null;
+      if (p.learned == null) p.learned = !!(p.seen && (p.suspended || doneEver[id] || (p.lastDay && !p.repeatToday)));
       if (!p.fsrs) {
         var days = stageDays[Math.max(0, Math.min(stageDays.length - 1, (p.stage || 1) - 1))] || 1;
         var intervalDays = Math.max(1, Math.round(days));
@@ -270,6 +279,8 @@
     if (correct) d.c += 1;
     NS.save();
   };
+  // 欠账（用户 2026-12-20 定）：点「模糊」欠 2 次「认识」、点「忘记」欠 3 次「认识」，每次「认识」还 1 笔
+  NS.DEBT = { fuzzy: 2, forget: 3 };
   // 墨墨式反馈：know 认识 / fuzzy 模糊 / forget 忘记 / suspend 熟知（永久不再复习）
   // 当天第一次反馈 → 交给 FSRS 决定长期间隔；当天后续反馈 → 只影响当天是否再出现
   NS.rateWord = function (id, rating) {
@@ -282,6 +293,7 @@
     if (!p.fsrs) p.fsrs = NS.makeEmptyFsrs(now);
     if (p.suspended == null) p.suspended = false;
     if (p.repeatToday == null) p.repeatToday = false;
+    if (p.learned == null) p.learned = false;
     p.last = now;
     var firstToday = p.lastDay !== today;
     if (p.debt == null) p.debt = 0;
@@ -296,6 +308,8 @@
       p.debt = 0;
       p.debtDay = today;
       p.right = (p.right || 0) + 1;
+      p.learned = true;
+      p.learnedAt = now;
       completed = true;
     } else {
       if (firstToday) {
@@ -323,21 +337,23 @@
           completed = false;
         }
       } else if (rating === "fuzzy") {
-        // 模糊：欠 1 次「认识」
+        // 模糊：欠 2 次「认识」
         p.right = (p.right || 0) + 1;
-        p.debt += 1;
+        p.debt += NS.DEBT.fuzzy;
         p.repeatToday = true;
         completed = false;
       } else {
-        // 忘记：欠 2 次「认识」
+        // 忘记：欠 3 次「认识」
         p.wrong = (p.wrong || 0) + 1;
-        p.debt += 2;
+        p.debt += NS.DEBT.forget;
         p.repeatToday = true;
         completed = false;
         NS.addWrongVocab(id, "memorize");
       }
     }
     if (completed) {
+      // 欠账清零 = 这个词背过了 → 计入总进度（主流程 / 单元单独背都算，每个词只算一次）
+      if (!p.learned) { p.learned = true; p.learnedAt = now; }
       var ddAll = NS.state.dayDone || (NS.state.dayDone = {});
       var dd = ddAll[today] || (ddAll[today] = {});
       dd[id] = true;
@@ -549,59 +565,120 @@
     });
     return n;
   };
-  NS.memoCounts = function (scope) {
-    var now = Date.now(), today = NS.todayKey();
-    var pool = NS.getScopeWords(scope);
-    var dd = NS.doneTodayIds(today);
-    var due = 0, dueReview = 0, repeatPending = 0, fresh = 0, newDone = 0, seen = 0, mastered = 0;
-    pool.forEach(function (w) {
-      var p = NS.state.vocab[w.id];
-      if (p && p.seen) {
-        seen++;
-        if (NS.isDueToday(p, now, today)) {
-          due++;
-          if (p.repeatToday && p.lastDay === today) repeatPending++;
-          else dueReview++;
-        }
-        if (NS.isMastered(p)) mastered++;
-        if (p.firstDay === today) newDone++;
-      } else fresh++;
-    });
-    var doneToday = Object.keys(dd).length;       // 今天欠账清零（完成）的词数（全局）
-    var studiedToday = NS.studiedTodayGlobal(today); // 今天学过的不同单词数（全局，含欠账未清的）
-    var dl = NS.dailyLearn();
-    // 每日学习量是全局上限：今天学过的词已计入，切换单元不会重置额度
-    var limit = Math.max(0, dl - studiedToday - due);
-    return { due: due, dueReview: dueReview, repeatPending: repeatPending, fresh: fresh, newRemaining: Math.min(limit, fresh), newDone: newDone, seen: seen, mastered: mastered, doneToday: doneToday, studiedToday: studiedToday, total: pool.length, dailyLearn: dl };
+  /* ---------- 顺序背词 · 总进度（2026-12-20 新版墨墨页） ---------- */
+  // 已背过的词（总进度 X / 246 的口径：主流程和单元单独背都算，每个词只算一次）
+  NS.isLearnedId = function (id) { var p = NS.state.vocab[id]; return !!(p && p.learned); };
+  NS.learnedCount = function () {
+    var n = 0;
+    NS.words.forEach(function (w) { if (NS.isLearnedId(w.id)) n++; });
+    return n;
   };
-  NS.buildMemorizeQueue = function (scope, opts) {
-    opts = opts || {};
-    var now = Date.now(), today = NS.todayKey();
-    var pool = NS.getScopeWords(scope);
-    if (opts.ids) pool = NS.words.filter(function (w) { return opts.ids.indexOf(w.id) >= 0; });
-    // 今日计划 = 到期复习（含今天标了模糊/忘记、必须当天再出现的词）+ 新词（学习量扣除复习后的余额）
-    var due = pool.filter(function (w) {
-      return NS.isDueToday(NS.state.vocab[w.id], now, today);
-    }).sort(function (a, b) {
-      var pa = NS.state.vocab[a.id], pb = NS.state.vocab[b.id];
-      var ea = (pa.repeatToday && pa.lastDay === today) ? 0 : pa.due;
-      var eb = (pb.repeatToday && pb.lastDay === today) ? 0 : pb.due;
-      return ea - eb;
-    });
-    var fresh = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return !p || !p.seen; });
-    var newDone = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.firstDay === today; }).length;
-    var dl = NS.dailyLearn();
-    // 每日学习量是全局上限：今天学过的不同单词数（跨所有单元）都算已使用额度
-    var studiedToday = NS.studiedTodayGlobal(today);
-    var limit = Math.max(0, dl - studiedToday - due.length);
-    var q = due.concat(fresh.slice(0, limit));
-    var free = false;
-    if (!q.length) {
-      var seenPool = pool.filter(function (w) { var p = NS.state.vocab[w.id]; return p && p.seen && !p.suspended; });
-      q = NS.shuffle(seenPool).slice(0, 20);
-      free = true;
+  NS.unitLearnStats = function (unitNo) {
+    var ws = NS.getScopeWords("u" + unitNo);
+    var learned = 0;
+    ws.forEach(function (w) { if (NS.isLearnedId(w.id)) learned++; });
+    return { learned: learned, total: ws.length };
+  };
+  // 某个词在本单元里的位置（第几 / 共几）
+  NS.posInUnit = function (id) {
+    var w = NS.byId[id]; if (!w) return null;
+    var ws = NS.getScopeWords("u" + w.unit);
+    var idx = 0, u = NS.units.filter(function (x) { return x.unit === w.unit; })[0];
+    for (var j = 0; j < ws.length; j++) { if (ws[j].id === id) { idx = j + 1; break; } }
+    return { unit: w.unit, unitName: u ? u.name : "", idxInUnit: idx, unitCount: ws.length };
+  };
+  // 现在顺序背到哪了：按单元顺序第一个还没背过的词
+  NS.nextPos = function () {
+    for (var i = 0; i < NS.words.length; i++) {
+      var w = NS.words[i];
+      if (!NS.isLearnedId(w.id)) {
+        var pos = NS.posInUnit(w.id);
+        pos.id = w.id; pos.word = w;
+        return pos;
+      }
     }
-    return { ids: q.map(function (w) { return w.id; }), free: free };
+    return null;
+  };
+  // 今日主流程（「开始背」）已完成词数：只记主流程，单元单独背不占今日目标
+  NS.mainDoneToday = function (today) {
+    today = today || NS.todayKey();
+    var m = NS.state.mainDaily && NS.state.mainDaily[today];
+    return m ? Object.keys(m).length : 0;
+  };
+  NS.markMainDone = function (id) {
+    if (!NS.state.mainDaily) NS.state.mainDaily = {};
+    var k = NS.todayKey();
+    var d = NS.state.mainDaily[k] || (NS.state.mainDaily[k] = {});
+    d[id] = true;
+  };
+  // 到期复习的词（含今天点过模糊/忘记、欠账没补完的）
+  NS.dueIds = function () {
+    var now = Date.now(), today = NS.todayKey();
+    return NS.words.filter(function (w) { return NS.isDueToday(NS.state.vocab[w.id], now, today); }).map(function (w) { return w.id; });
+  };
+  NS.dueCount = function () { return NS.dueIds().length; };
+  // 今天还欠「认识」没补完的词（按单元顺序）
+  NS.pendingIds = function () {
+    var today = NS.todayKey();
+    return NS.words.filter(function (w) {
+      var p = NS.state.vocab[w.id];
+      return p && p.seen && !p.suspended && p.repeatToday && p.lastDay === today;
+    }).map(function (w) { return w.id; });
+  };
+  // 主流程队列：先补今天欠账没补完的词，再按单元顺序接着背没背过的词（本次最多 limit 个新词）
+  NS.buildOrderQueue = function (limit) {
+    var pending = NS.pendingIds();
+    var fresh = NS.words.filter(function (w) { return !NS.isLearnedId(w.id) && pending.indexOf(w.id) < 0; });
+    var take = Math.min(fresh.length, Math.max(0, limit == null ? fresh.length : limit));
+    return { pending: pending, ids: pending.concat(fresh.slice(0, take).map(function (w) { return w.id; })) };
+  };
+  // 单元单独背：先背这个单元还没背过的词；都背过了就从单元第一个词开始复习一遍
+  NS.buildUnitQueue = function (unitNo) {
+    var ws = NS.getScopeWords("u" + unitNo);
+    var fresh = ws.filter(function (w) { return !NS.isLearnedId(w.id); });
+    return { ids: (fresh.length ? fresh : ws).map(function (w) { return w.id; }), review: !fresh.length };
+  };
+  NS.buildReviewQueue = function () { return { ids: NS.shuffle(NS.dueIds()) }; };
+  // 兼容旧调用：按新主流程给队列
+  NS.buildMemorizeQueue = function (scope, opts) {
+    var dl = NS.dailyLearn();
+    var limit = Math.max(0, dl - NS.mainDoneToday());
+    var q = NS.buildOrderQueue(limit);
+    return { ids: q.ids, free: false };
+  };
+  NS.memoCounts = function (scope) {
+    var today = NS.todayKey();
+    var dl = NS.dailyLearn();
+    var learned = NS.learnedCount();
+    var mainDone = NS.mainDoneToday(today);
+    var newToday = 0, mastered = 0;
+    NS.words.forEach(function (w) {
+      var p = NS.state.vocab[w.id];
+      if (p && p.firstDay === today) newToday++;
+      if (NS.isMastered(p)) mastered++;
+    });
+    return {
+      total: NS.words.length,
+      learned: learned,
+      remaining: NS.words.length - learned,
+      seen: learned,
+      mastered: mastered,
+      due: NS.dueCount(),
+      repeatPending: NS.pendingIds().length,
+      mainDone: mainDone,
+      newRemaining: Math.max(0, dl - mainDone),
+      newDone: newToday,
+      doneToday: Object.keys(NS.doneTodayIds(today)).length,
+      studiedToday: NS.studiedTodayGlobal(today),
+      dailyLearn: dl
+    };
+  };
+  // 今日目标完成：主流程背满 dailyLearn 个，或者全部单词都背完了
+  NS.isDayDone = function () {
+    if (!NS.nextPos()) return true;
+    var dl = NS.dailyLearn();
+    if (dl <= 0) return NS.mainDoneToday() > 0 || NS.isMemoChecked();
+    return NS.mainDoneToday() >= dl;
   };
   // 打卡记录分两类：墨墨背词打卡(memo) / 默写听写打卡(practice)，同一天可各打一次
   NS.isMemoChecked = function (day) {
@@ -642,13 +719,6 @@
     pd.done += 1;
     if (correct) pd.correct += 1;
     NS.save();
-  };
-  // 今日计划是否完成（到期复习清零 + 新词额度用完/无新词）
-  NS.isDayDone = function (scope) {
-    var mc = NS.memoCounts(scope);
-    // 今天学过的不同单词数（全局，跨单元）达到每日学习量 → 今天算背完，任何单元都不能再学新词
-    if (mc.dailyLearn > 0 && mc.studiedToday >= mc.dailyLearn) return true;
-    return mc.due === 0 && mc.newRemaining === 0 && (mc.doneToday > 0 || mc.fresh === 0 || mc.dailyLearn === 0 || NS.isMemoChecked());
   };
   NS.pickModeForWord = function (w, mode) {
     if (mode === "mixed") {
