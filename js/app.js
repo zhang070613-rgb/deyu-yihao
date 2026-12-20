@@ -624,7 +624,8 @@
               '<button class="rate-btn know" data-action="rate-word" data-val="know"><span class="rate-key">3</span>认识</button>' +
             "</div>" +
             '<button class="rate-suspend" data-action="rate-word" data-val="suspend"><span class="rate-key">4</span><b>熟知</b> · 已完全掌握，以后不再复习</button>'
-          : '<p class="memo-tip">先在心里回想，再点卡片核对 · 欠账清零（认识 / 熟知）才计入总进度</p>') +
+          : '<p class="memo-tip">先在心里回想，再点卡片核对 · 欠账清零（认识 / 熟知）才计入总进度</p>' +
+            '<p class="memo-keys">键盘：空格 / Enter 翻面 · 翻面后 Enter 或 3 = 认识 · 2 模糊 · 1 忘记 · 4 熟知 · L 听发音</p>') +
       "</div>";
   }
   function flipMemo() {
@@ -1941,8 +1942,14 @@
     }
     var tag = (e.target && e.target.tagName) || "";
     var inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-    // 墨墨背词快捷键
-    if (App.memo && getRoute().name === "memorize" && !App.memo.done) {
+    // 墨墨背词快捷键（弹窗打开时不响应）
+    if (!App.modal && App.memo && getRoute().name === "memorize" && !App.memo.done) {
+      if (e.key === "Enter" && !inField) {
+        // Enter：没翻面先翻面，翻面后 = 认识
+        e.preventDefault();
+        if (!App.memo.flipped) flipMemo(); else rateMemo("know");
+        return;
+      }
       if (e.key === " " && !inField) { e.preventDefault(); if (!App.memo.flipped) flipMemo(); else AM.playWord(App.memo.queue[App.memo.idx]); return; }
       if (App.memo.flipped && (e.key === "1" || e.key === "2" || e.key === "3" || e.key === "4") && !inField) {
         e.preventDefault();

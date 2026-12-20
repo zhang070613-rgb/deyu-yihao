@@ -918,3 +918,4 @@ a { color: var(--blue); }
 .memo-card-tag { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
 .memo-card-tag.review { background: var(--orange-soft); color: #b45309; border: 1px solid #ffd9a8; }
 .memo-card-tag.new { background: var(--blue-soft); color: #0064c8; border: 1px solid #c5e0fb; }
+.memo-keys { text-align: center; color: var(--ink-3); font-size: 12px; margin: 8px 0 0; line-height: 1.6; }
