@@ -923,3 +923,32 @@ a { color: var(--blue); }
 .memo-undo:hover { background: var(--bg-soft); color: var(--ink); }
 .g-count-field { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 .g-count-field .num-input { width: 76px; }
+
+/* ---------- 打卡日历 v2（两个分开：墨墨 / 听写；默认本月 + 查看全年） ---------- */
+.cal-block { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 20px 22px; margin-bottom: 18px; box-shadow: var(--shadow-card); }
+.panel .cal-block { box-shadow: none; padding: 0; border: 0; margin-bottom: 24px; border-radius: 0; }
+.cal-block-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.cal-block-title { display: flex; align-items: center; gap: 10px; }
+.cal-block-title b { display: block; font-size: 17px; letter-spacing: -.01em; }
+.cal-block-title div span { font-size: 12.5px; color: var(--ink-2); }
+.cal-block-ic { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.cal-block-ic.memo { background: var(--green-soft); color: var(--green-ink); }
+.cal-block-ic.practice { background: var(--teal-soft); color: #008579; }
+.cal-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cal-tool { padding: 8px 13px; font-size: 13px; border-radius: 12px; box-shadow: none !important; }
+.cal-block .cal-detail { background: var(--bg-soft); border-color: transparent; box-shadow: none; margin-bottom: 14px; }
+.cal-year-grid.single { grid-template-columns: minmax(0, 360px); }
+.cal-block.k-practice .cal-day.checked { background: var(--teal); box-shadow: 0 2px 0 #008579; }
+.cal-block.k-practice .cal-day.studied { background: var(--teal-soft); color: #00655c; }
+.cal-block.k-practice .cal-day.today { outline-color: var(--teal); }
+.cal-block.k-practice .cal-month.has { border-color: #a9e6df; }
+.lg { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid var(--line); display: inline-block; flex: none; }
+.lg.checked.teal { background: var(--teal); border-color: var(--teal); }
+.lg.studied.teal { background: var(--teal-soft); border-color: #9be4dc; }
+.cal-stats-note { margin: 0 0 14px; font-size: 13px; color: var(--ink-2); }
+@media (max-width: 560px) {
+  .cal-block { padding: 16px 14px; }
+  .cal-block-head { align-items: flex-start; }
+  .cal-tool { padding: 7px 10px; font-size: 12px; }
+  .cal-year-grid.single { grid-template-columns: 1fr; }
+}

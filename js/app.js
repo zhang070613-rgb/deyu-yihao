@@ -1546,7 +1546,10 @@
 
   /* ---------------- 打卡 / 日历 ---------------- */
   function goCalendar(today) {
+    today = today || D.todayKey();
     App.calSelected = today;
+    // 打完卡跳到日历：两个日历都回到「本月」视图并选中今天
+    App.calState = { memo: { year: false, offset: 0, sel: today }, practice: { year: false, offset: 0, sel: today } };
     App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null; clearExamTimer();
     if (location.hash === "#/calendar") render(); else location.hash = "#/calendar";
   }
@@ -1578,70 +1581,125 @@
     toast("默写打卡成功！叮～");
     goCalendar(today);
   }
-  function renderCalendar() {
-    var today = D.todayKey();
-    var year = parseInt(today.slice(0, 4), 10);
-    var todayMonth = parseInt(today.slice(5, 7), 10);
-    var checkins = S.checkins || {};
-    var weekdays = ["一", "二", "三", "四", "五", "六", "日"];
-    var totalYear = 0, totalMonth = 0;
+  var CAL_META = {
+    memo: { title: "墨墨背词 · 打卡日历", ic: "cards" },
+    practice: { title: "听写默写 · 打卡日历", ic: "headphones" }
+  };
+  function calState(kind) {
+    if (!App.calState) App.calState = {};
+    if (!App.calState[kind]) App.calState[kind] = { year: false, offset: 0, sel: D.todayKey() };
+    return App.calState[kind];
+  }
+  function calRecords(kind) {
+    var checkins = S.checkins || {}, out = {};
     Object.keys(checkins).forEach(function (k) {
-      if (String(k).slice(0, 4) === String(year)) {
-        totalYear++;
-        if (parseInt(String(k).slice(5, 7), 10) === todayMonth) totalMonth++;
-      }
+      if (kind === "memo" ? D.isMemoChecked(k) : D.isPracticeChecked(k)) out[k] = checkins[k];
     });
-    var cards = [];
-    for (var m = 0; m < 12; m++) {
-      var first = new Date(year, m, 1);
-      var offset = (first.getDay() + 6) % 7;
-      var days = new Date(year, m + 1, 0).getDate();
-      var monthCount = 0, cells = [];
-      for (var b = 0; b < offset; b++) cells.push('<span class="cal-blank"></span>');
-      for (var d = 1; d <= days; d++) {
-        var key = year + "-" + pad2(m + 1) + "-" + pad2(d);
-        var rec = checkins[key];
-        var dayRec = S.daily[key] || {};
-        var studied = (dayRec.a || 0) > 0;
-        var cls = "cal-day";
-        if (rec) { cls += " checked"; monthCount++; }
-        else if (studied) cls += " studied";
-        if (key === today) cls += " today";
-        if (key > today) cls += " future";
-        if (App.calSelected === key) cls += " selected";
-        var tip = key + (rec ? " · 已打卡" : "") + (studied ? " · 答题 " + dayRec.a + " 次" : "");
-        cells.push('<button class="' + cls + '" data-action="cal-day" data-val="' + key + '" title="' + esc(tip) + '">' + d + "</button>");
-      }
-      cards.push('<div class="cal-month ' + (monthCount ? "has" : "") + '">' +
-        '<div class="cal-month-head"><b>' + (m + 1) + " 月</b><span>" + (monthCount ? "打卡 " + monthCount + " 天" : "—") + "</span></div>" +
-        '<div class="cal-week">' + weekdays.map(function (w) { return "<span>" + w + "</span>"; }).join("") + "</div>" +
-        '<div class="cal-grid">' + cells.join("") + "</div></div>");
+    return out;
+  }
+  function calStudied(kind, key) {
+    if (kind === "memo") {
+      var dd = S.dayDone && S.dayDone[key];
+      return !!(dd && Object.keys(dd).length);
     }
-    var sel = App.calSelected || today;
-    var rec = checkins[sel];
-    var day = S.daily[sel] || {};
-    var memoChk = !!(rec && (rec.memo === true || rec.words != null || rec.done != null || rec.auto === true));
-    var pracChk = !!(rec && rec.practice === true);
-    var detail = '<div class="cal-detail">' +
+    var pd = S.practiceDaily && S.practiceDaily[key];
+    return !!(pd && (pd.done || 0) > 0);
+  }
+  function calCount(recs, year, monthIdx) {
+    var n = 0, prefix = year + "-" + pad2(monthIdx + 1) + "-";
+    Object.keys(recs).forEach(function (k) { if (k.indexOf(prefix) === 0) n++; });
+    return n;
+  }
+  function calMonthCard(year, monthIdx, kind, recs, st, today) {
+    var weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+    var first = new Date(year, monthIdx, 1);
+    var offset = (first.getDay() + 6) % 7;
+    var days = new Date(year, monthIdx + 1, 0).getDate();
+    var monthCount = 0, cells = [];
+    for (var b = 0; b < offset; b++) cells.push('<span class="cal-blank"></span>');
+    for (var d = 1; d <= days; d++) {
+      var key = year + "-" + pad2(monthIdx + 1) + "-" + pad2(d);
+      var rec = recs[key];
+      var studied = calStudied(kind, key);
+      var cls = "cal-day";
+      if (rec) { cls += " checked"; monthCount++; }
+      else if (studied) cls += " studied";
+      if (key === today) cls += " today";
+      if (key > today) cls += " future";
+      if (st.sel === key) cls += " selected";
+      var tip = key + (rec ? " · 已打卡" : (studied ? " · 有练习记录" : ""));
+      cells.push('<button class="' + cls + '" data-action="cal-day" data-kind="' + kind + '" data-val="' + key + '" title="' + esc(tip) + '">' + d + "</button>");
+    }
+    return '<div class="cal-month ' + (monthCount ? "has" : "") + '">' +
+      '<div class="cal-month-head"><b>' + (monthIdx + 1) + " 月</b><span>" + (monthCount ? "打卡 " + monthCount + " 天" : "—") + "</span></div>" +
+      '<div class="cal-week">' + weekdays.map(function (w) { return "<span>" + w + "</span>"; }).join("") + "</div>" +
+      '<div class="cal-grid">' + cells.join("") + "</div></div>";
+  }
+  function calDetailHTML(kind, st, recs, today) {
+    var sel = st.sel || today;
+    var rec = recs[sel];
+    var studied = calStudied(kind, sel);
+    var lines = [];
+    if (kind === "memo") {
+      if (rec && rec.ts) lines.push("<span>打卡时间：<b>" + new Date(rec.ts).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + "</b></span>");
+      if (rec) lines.push("<span>背词完成 <b>" + (rec.words || 0) + "</b> 词（新词 <b>" + (rec.newWords || 0) + "</b> 个）</span>");
+      var dd = (S.dayDone && S.dayDone[sel]) || {};
+      var n = Object.keys(dd).length;
+      if (n) lines.push("<span>当天完成 <b>" + n + "</b> 个词</span>");
+      if (!rec && !studied) lines.push("<span>这一天没有背词记录</span>");
+    } else {
+      var pd = (S.practiceDaily && S.practiceDaily[sel]) || {};
+      if (rec && rec.practiceTs) lines.push("<span>打卡时间：<b>" + new Date(rec.practiceTs).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + "</b></span>");
+      if (rec) lines.push("<span>默写完成 <b>" + (rec.practiceCount || 0) + "</b> 题" + (rec.practiceCorrect != null ? "（正确率 <b>" + Math.round((rec.practiceCorrect || 0) / Math.max(1, rec.practiceCount || 0) * 100) + "%</b>）" : "") + "</span>");
+      if (!rec && pd.done) lines.push("<span>当天默写 <b>" + pd.done + "</b> 题（未打卡）</span>");
+      if (!rec && !(pd.done > 0)) lines.push("<span>这一天没有听写记录</span>");
+    }
+    return '<div class="cal-detail">' +
       '<div class="cal-detail-date">' + sel.replace(/-/g, " / ") + "</div>" +
-      (memoChk ? '<span class="chip chip-green">墨墨背词已打卡</span>' : "") +
-      (pracChk ? '<span class="chip chip-teal">默写已打卡</span>' : "") +
-      (!memoChk && !pracChk ? '<span class="chip chip-gray">未打卡</span>' : "") +
-      (day.a ? '<span class="chip chip-blue">答题 ' + day.a + " 次</span>" : "") +
-      (day.a ? '<span class="chip chip-purple">正确率 ' + Math.round((day.c || 0) / (day.a || 1) * 100) + "%</span>" : "") +
-      '<div class="cal-detail-lines">' +
-        (memoChk ? "<span>背词完成 <b>" + (rec.words || 0) + "</b> 词（新词 <b>" + (rec.newWords || 0) + "</b> 个）</span>" : "") +
-        (memoChk && rec.ts ? "<span>背词打卡时间：<b>" + new Date(rec.ts).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + "</b></span>" : "") +
-        (pracChk ? "<span>默写完成 <b>" + (rec.practiceCount || 0) + "</b> 题" + (rec.practiceCorrect != null ? "（正确率 <b>" + Math.round((rec.practiceCorrect || 0) / Math.max(1, rec.practiceCount || 0) * 100) + "%</b>）" : "") + "</span>" : "") +
-        (pracChk && rec.practiceTs ? "<span>默写打卡时间：<b>" + new Date(rec.practiceTs).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) + "</b></span>" : "") +
-        (!rec && !day.a ? "<span>这一天没有打卡 / 学习记录</span>" : "") +
-      "</div></div>";
-    return pageHead("CHECK-IN", "打卡日历", year + " 年 · 已打卡 " + totalYear + " 天（" + todayMonth + " 月 " + totalMonth + " 天）· 每天凌晨 4 点刷新学习日", '<div class="head-progress"><b>' + totalYear + "</b><span>今年已打卡</span></div>") +
-      '<div class="cal-top">' +
-        detail +
-        '<div class="cal-legend"><span><i class="lg checked"></i>已打卡</span><span><i class="lg studied"></i>有学习记录</span><span><i class="lg today"></i>今天</span><span>点任意日期查看当天记录</span></div>' +
+      (rec ? '<span class="chip ' + (kind === "practice" ? "chip-teal" : "chip-green") + '">已打卡</span>' : '<span class="chip chip-gray">未打卡</span>') +
+      (studied && !rec ? '<span class="chip chip-blue">有练习记录</span>' : "") +
+      '<div class="cal-detail-lines">' + lines.join("") + "</div></div>";
+  }
+  function calSection(kind) {
+    var today = D.todayKey();
+    var st = calState(kind);
+    var recs = calRecords(kind);
+    var ty = parseInt(today.slice(0, 4), 10), tmo = parseInt(today.slice(5, 7), 10) - 1;
+    var yearCount = 0;
+    Object.keys(recs).forEach(function (k) { if (String(k).slice(0, 4) === String(ty)) yearCount++; });
+    var meta = CAL_META[kind];
+    var gridHTML, subtitle;
+    if (st.year) {
+      var cards = [];
+      for (var m = 0; m < 12; m++) cards.push(calMonthCard(ty, m, kind, recs, st, today));
+      gridHTML = '<div class="cal-year-grid">' + cards.join("") + "</div>";
+      subtitle = ty + " 年全年 · 已打卡 " + yearCount + " 天";
+    } else {
+      var base = new Date(ty, tmo + st.offset, 1);
+      var vy = base.getFullYear(), vm = base.getMonth();
+      var mc = calCount(recs, vy, vm);
+      gridHTML = '<div class="cal-year-grid single">' + calMonthCard(vy, vm, kind, recs, st, today) + "</div>";
+      subtitle = vy + " 年 " + (vm + 1) + " 月 · 已打卡 " + mc + " 天 · 今年共 " + yearCount + " 天";
+    }
+    var tools = st.year
+      ? '<button class="btn btn-secondary cal-tool" data-action="cal-show-month" data-kind="' + kind + '">只看本月</button>'
+      : '<button class="btn btn-secondary cal-tool" data-action="cal-nav-month" data-kind="' + kind + '" data-val="-1">‹ 上月</button>' +
+        '<button class="btn btn-ghost cal-tool" data-action="cal-this-month" data-kind="' + kind + '">回到本月</button>' +
+        '<button class="btn btn-secondary cal-tool" data-action="cal-nav-month" data-kind="' + kind + '" data-val="1">下月 ›</button>' +
+        '<button class="btn btn-secondary cal-tool" data-action="cal-show-year" data-kind="' + kind + '">查看全年</button>';
+    return '<div class="cal-block k-' + kind + '">' +
+      '<div class="cal-block-head">' +
+        '<div class="cal-block-title"><span class="cal-block-ic ' + kind + '">' + icon(meta.ic, 18) + '</span><div><b>' + meta.title + "</b><span>" + subtitle + "</span></div></div>" +
+        '<div class="cal-tools">' + tools + "</div>" +
       "</div>" +
-      '<div class="cal-year-grid">' + cards.join("") + "</div>";
+      calDetailHTML(kind, st, recs, today) +
+      gridHTML +
+      '<div class="cal-legend"><span><i class="lg checked' + (kind === "practice" ? " teal" : "") + '"></i>已打卡</span><span><i class="lg studied' + (kind === "practice" ? " teal" : "") + '"></i>有练习记录</span><span><i class="lg today"></i>今天</span><span>点任意日期查看当天记录</span></div>' +
+      "</div>";
+  }
+  function renderCalendar() {
+    return pageHead("CHECK-IN", "打卡日历", "墨墨背词和听写默写各有自己的打卡日历。默认显示本月记录，点「查看全年」看整年。") +
+      calSection("memo") + calSection("practice");
   }
 
   /* ---------------- 统计与设置 ---------------- */
@@ -1682,6 +1740,10 @@
       "</div>" +
       '<div class="panel"><div class="panel-label">最近 14 天答题量</div><div class="act-chart">' + chart + "</div></div>" +
       '<div class="panel"><div class="panel-label">各单元进度</div><div class="stat-units">' + units + "</div></div>" +
+      '<div class="panel"><div class="panel-label">打卡日历</div>' +
+        '<p class="cal-stats-note">墨墨背词和听写默写各有自己的打卡日历；默认看本月，点「查看全年」看整年。</p>' +
+        calSection("memo") + calSection("practice") +
+      "</div>" +
       '<div class="panel"><div class="panel-label">语法 13 章最佳成绩</div><div class="stat-g-list">' + gRows + "</div></div>" +
       exams +
       '<div class="panel"><div class="panel-label">学习设置</div>' +
@@ -1749,7 +1811,23 @@
     var id = el.getAttribute("data-id");
     switch (action) {
       case "check-in": doCheckIn(el.getAttribute("data-scope") || "all"); return;
-      case "cal-day": App.calSelected = val; render(); (function () { var det = document.querySelector(".cal-detail"); if (det && det.scrollIntoView) { try { det.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} } })(); return;
+      case "cal-day": {
+        var kindD = el.getAttribute("data-kind") || "memo";
+        calState(kindD).sel = val; App.calSelected = val; render();
+        (function () { var det = document.querySelector(".cal-block.k-" + kindD + " .cal-detail"); if (det && det.scrollIntoView) { try { det.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} } })();
+        return;
+      }
+      case "cal-nav-month": {
+        var stM = calState(el.getAttribute("data-kind") || "memo");
+        stM.offset = Math.max(-120, Math.min(12, stM.offset + Number(val || 0)));
+        render(); return;
+      }
+      case "cal-this-month": { calState(el.getAttribute("data-kind") || "memo").offset = 0; render(); return; }
+      case "cal-show-year": { calState(el.getAttribute("data-kind") || "memo").year = true; render(); return; }
+      case "cal-show-month": {
+        var ssm = calState(el.getAttribute("data-kind") || "memo");
+        ssm.year = false; ssm.offset = 0; render(); return;
+      }
       case "open-unit":
         S.settings.scope = val; D.save(); return;
       case "quick-practice":
@@ -2054,7 +2132,7 @@
     if (!App.currentDay) { App.currentDay = k; return; }
     if (k !== App.currentDay) {
       App.currentDay = k;
-      App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null; App.sheetOpen = false; App.calSelected = null;
+      App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null; App.sheetOpen = false; App.calSelected = null; App.calState = null;
       clearExamTimer();
       if (App.modal) closeModal();
       render();
