@@ -15,7 +15,20 @@
     });
   });
 
-  NS.grammar = window.GRAMMAR_CHAPTERS || [];
+  // 合并 AI 按知识点批量出的练习题（js/data/grammar_ai.js，tools/build_grammar_ai.py 生成）
+  var AI_Q = window.GRAMMAR_AI_QUESTIONS || {};
+  NS.grammar = (window.GRAMMAR_CHAPTERS || []).map(function (ch) {
+    var extra = AI_Q[ch.id] || [];
+    if (extra.length) {
+      ch.questions = (ch.questions || []).concat(extra.map(function (q, i) {
+        var x = Object.assign({}, q);
+        x.id = x.id || (ch.id + "ai" + (i + 1));
+        x.ai = true;
+        return x;
+      }));
+    }
+    return ch;
+  });
   NS.gById = {};
   NS.gQuestions = [];
   NS.gQById = {};
@@ -157,6 +170,7 @@
         dailyLearn: 20,
         dailyNew: 20,
         dailyPractice: 20,
+        grammarCount: 20,
         practiceCount: 10,
         examCount: 20,
         examType: "mixed",
@@ -204,6 +218,9 @@
     var dp = Number(st.dailyPractice);
     if (!isFinite(dp) || dp < 0) dp = 20;
     st.dailyPractice = Math.max(0, Math.min(500, Math.round(dp)));
+    var gc = Number(st.grammarCount);
+    if (!isFinite(gc) || gc < 0) gc = 20;
+    st.grammarCount = Math.max(0, Math.min(500, Math.round(gc)));
     if (["vocab", "mixed", "grammar"].indexOf(st.examType) < 0) st.examType = "mixed";
     var boxMap = { 0: 1, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8 };
     var stageDays = [5 / 1440, 30 / 1440, 0.5, 1, 2, 4, 7, 15, 30];

@@ -1344,6 +1344,11 @@
       return "";
     }).join("");
   }
+  function grammarCount() {
+    var c = Number(S.settings.grammarCount);
+    if (!isFinite(c) || c < 0) c = 20;
+    return Math.round(c);
+  }
   function renderGrammarDetail(id) {
     var ch = D.gById[id];
     if (!ch) return pageHead("GRAMMAR", "没找到这一章", "") + '<a class="btn btn-secondary" href="#/grammar">返回语法目录</a>';
@@ -1356,7 +1361,8 @@
       "</div>" +
       '<article class="g-article">' + renderSections(ch) + "</article>" +
       '<div class="g-practice-cta">' +
-        "<div><b>专项练习 · " + ch.questions.length + " 题</b><span>" + (done ? "上次最佳 " + g.best + " / " + g.bestTotal + " · 已练 " + g.done + " 次" : "选择题 + 填空题，做完立刻出解析") + "</span></div>" +
+        "<div><b>专项练习 · 题库共 " + ch.questions.length + " 题（AI 按知识点出题）</b><span>" + (done ? "上次最佳 " + g.best + " / " + g.bestTotal + " · 已练 " + g.done + " 次" : "选择题 + 填空题，做完立刻出解析") + "</span></div>" +
+        '<div class="g-count-field"><label>本次题量</label><input type="number" class="num-input" data-setting="grammarCount" min="0" max="500" step="1" inputmode="numeric" value="' + grammarCount() + '"><span>题（0 = 全部）</span></div>' +
         '<button class="btn btn-primary btn-lg" data-action="start-g-quiz" data-id="' + ch.id + '">开始练习</button>' +
       "</div>" +
       '<div class="g-pager">' + pagerLinks(ch) + "</div>";
@@ -1372,7 +1378,11 @@
     var qs;
     if (context === "chapter") {
       var ch = D.gById[chapterId];
-      qs = D.shuffle((questions || ch.questions).slice());
+      var bank = (questions || ch.questions).slice();
+      qs = D.shuffle(bank);
+      var want = grammarCount();
+      if (want > 0 && want < qs.length) qs = qs.slice(0, want);
+      else if (want > qs.length) toast("本章题库共 " + qs.length + " 题，本次全练");
     } else {
       var ids = Object.keys(S.wrongGrammar);
       qs = D.shuffle(ids.map(function (id) { return D.gQById[id]; }).filter(Boolean));
@@ -1916,6 +1926,16 @@
       S.settings.practiceCount = n3;
       D.save();
       toast("本轮默写题数已保存：" + n3 + " 题");
+      render();
+      return;
+    }
+    if (key === "grammarCount") {
+      var ngc = parseInt(v, 10);
+      if (!isFinite(ngc) || ngc < 0) ngc = 20;
+      ngc = Math.max(0, Math.min(500, ngc));
+      S.settings.grammarCount = ngc;
+      D.save();
+      toast("语法练习题量已保存：" + (ngc === 0 ? "全部题库" : ngc + " 题"));
       render();
       return;
     }

@@ -921,3 +921,5 @@ a { color: var(--blue); }
 .memo-keys { text-align: center; color: var(--ink-3); font-size: 12px; margin: 8px 0 0; line-height: 1.6; }
 .memo-undo { margin-top: 16px; border: 0; background: transparent; color: var(--ink-2); font: 600 13px var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: 999px; transition: background .15s, color .15s; }
 .memo-undo:hover { background: var(--bg-soft); color: var(--ink); }
+.g-count-field { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.g-count-field .num-input { width: 76px; }
