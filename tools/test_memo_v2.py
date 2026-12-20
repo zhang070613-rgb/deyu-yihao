@@ -144,7 +144,7 @@ async def main():
         check("现在背到：预备单元一 · 第 4 / 45 词" in body, "主流程位置仍在 预备单元一 第 4 词")
         await page.screenshot(path=os.path.join(OUT, "07_setup_after_unit.png"), full_page=True)
 
-        print("== 6. 模拟『昨天背完预备一，今天没刷新』：应自动接预备二 ==")
+        print("== 6. 模拟『昨天背完预备一，今天没刷新』：今日应安排 45 个复习 ==")
         # 把预备一 45 词全部改成已背（昨天），scope 仍锁着 u1（旧设置），今天什么都不做
         await page.evaluate("""() => {
           const S = DEYU.state;
@@ -166,20 +166,20 @@ async def main():
         await page.wait_for_timeout(300)
         body = await page.locator("body").inner_text()
         check(await page.evaluate("DEYU.learnedCount()") == 46 and "/ 246 词 已背" in body, "总进度 46 / 246（昨天 45 + 之前单独背的 u3-01，保留）")
-        check("现在背到：预备单元二 · 第 1 / 39 词" in body, "自动接到 预备单元二 · 第 1 / 39 词")
+        check("现在背到：预备单元二 · 第 1 / 39 词" in body, "顺序进度接到 预备单元二 · 第 1 / 39 词")
+        check("复习 45" in body and "新词 0" in body, "今日分配：复习 45 + 新词 0（昨天背的 45 个今天全安排复习；目标 45 被复习占满）")
         check("/ 45 词 · 今日已背" in body, "今日已背 0 / 45（今天已刷新）")
-        check(await page.locator('[data-action="start-memo"]').count() == 1, "今天能正常「开始背」")
+        check(await page.evaluate("DEYU.planToday().dueReview.length") == 45, "planToday.dueReview = 45")
         await page.screenshot(path=os.path.join(OUT, "08_next_day_rollover.png"), full_page=True)
         await page.click('[data-action="start-memo"]')
         await page.wait_for_timeout(300)
         ctx_txt = await page.locator(".memo-ctx").inner_text()
-        check("预备单元二" in ctx_txt and "第 1 / 39 词" in ctx_txt, "开始背 → 直接从预备二第 1 词开始：" + ctx_txt.replace("\n", " "))
+        check("预备单元一" in ctx_txt and "第 1 / 45 词" in ctx_txt and "复习" in ctx_txt, "开始背 → 先复习到期的预备一：" + ctx_txt.replace(chr(10), " "))
         q = await page.evaluate("App.memo.queue.slice()")
-        check(len(q) == 45 and q[0] == "u2-01", "主流程队列从 u2-01 开始 45 个（跨单元）")
-        # 背过预备二第一个词
+        check(len(q) == 45 and q[0] == "u1-01" and q[44] == "u1-45", "主流程队列 = 45 个到期复习词")
         await flip_rate(page, "know")
         ctx_txt = await page.locator(".memo-ctx").inner_text()
-        check("预备单元二" in ctx_txt and "第 2 / 39 词" in ctx_txt and "今日目标 1 / 45" in ctx_txt, "第二张显示 预备二 第 2 / 39 词 今日 1/45：" + ctx_txt.replace("\n", " "))
+        check("第 2 / 45 词" in ctx_txt and "今日目标 1 / 45" in ctx_txt and "复习" in ctx_txt, "第二张显示 预备一 第 2 / 45 词 今日 1/45：" + ctx_txt.replace(chr(10), " "))
         await page.click('[data-action="close-memo"]')
         await page.wait_for_timeout(200)
 
@@ -188,8 +188,9 @@ async def main():
         await page.wait_for_timeout(300)
         body = await page.locator("body").inner_text()
         check("/ 45 词（今日目标）" in body and "1" in body, "首页今日 1 / 45 词")
-        check("总进度已背 47 / 246 词" in body, "首页总进度已背 47 / 246（45 预备一 + 1 单独背 u3-01 + 1 预备二 u2-01）")
-        check("现在背到 预备单元二 · 第 2 词" in body, "首页显示现在背到 预备单元二 第 2 词")
+        check("总进度已背 46 / 246 词" in body, "首页总进度已背 46 / 246")
+        check("现在背到 预备单元二 · 第 1 词" in body, "首页显示现在背到 预备单元二 第 1 词")
+        check("今日分配：复习 44 + 新词 0 个" in body, "首页显示今日分配：复习 44 + 新词 0（还剩 44 个到期复习）")
         await page.screenshot(path=os.path.join(OUT, "09_home.png"), full_page=True)
 
         print("== 8. 手机端 390px 不溢出 ==")

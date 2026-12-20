@@ -390,7 +390,7 @@
           '<div class="today-eyebrow">' + icon("clock", 15) + " 今日计划 · 墨墨式背词</div>" +
           '<div class="today-num">' + todayNumHTML + "</div>" +
           bar(todayBarPct, "bar-green") +
-          '<div class="today-meta">总进度已背 ' + learned + " / " + total + " 词 · " + whereText + " · 到期复习 " + dueN + " 个 · 已掌握 " + stats.mastered + " 个</div>" +
+          '<div class="today-meta">今日分配：复习 ' + mc.reviewPlan + " + 新词 " + mc.newPlan + " 个（目标 " + dl + " 词/天）· 总进度已背 " + learned + " / " + total + " 词 · " + whereText + " · 已掌握 " + stats.mastered + " 个</div>" +
           todayPendingTip +
         "</div>" +
         '<div class="today-actions">' + todayActionsHTML + "</div>" +
@@ -444,13 +444,14 @@
     goRoute("#/memorize");
   }
   function startMemo() {
-    var dl = D.dailyLearn();
-    if (dl <= 0) { toast("今日目标是 0：先把目标调到 1 以上，再点开始背"); return; }
-    var remaining = Math.max(0, dl - D.mainDoneToday());
-    if (remaining <= 0) { toast("今天的背词目标已经完成啦，想多背可以单独背某个单元（也计入总进度）"); return; }
-    var q = D.buildOrderQueue(remaining);
-    if (!q.ids.length) { toast("全部 " + D.words.length + " 个单词都背完啦，可以用「复习到期词」巩固"); return; }
-    openMemoSession("main", null, q.ids);
+    var plan = D.planToday();
+    if (plan.dl <= 0) { toast("今日目标是 0：先把目标调到 1 以上，再点开始背"); return; }
+    if (!plan.queue.length) {
+      if (!D.nextPos()) toast("今天的到期复习都做完了，新词也全部背完了");
+      else toast("今天的背词目标已经完成啦，想多背可以单独背某个单元（也计入总进度）");
+      return;
+    }
+    openMemoSession("main", null, plan.queue);
   }
   function startUnitMemo(unitNo) {
     unitNo = Number(unitNo);
@@ -474,7 +475,9 @@
     var todayChecked = D.isMemoChecked();
     var dayDone = D.isDayDone();
     var nextPos = D.nextPos();
-    var dueN = D.dueCount();
+    var plan = D.planToday();
+    var dueN = plan.dueN;          // 复习（含今天欠账待巩固）
+    var newN = plan.newPlanned;    // 自动分配给新词的名额
     var learnPct = pctOf(learned, total);
     var whereHTML = nextPos
       ? "现在背到：<b>" + esc(nextPos.unitName) + " · 第 " + nextPos.idxInUnit + " / " + nextPos.unitCount + " 词</b>"
@@ -494,31 +497,35 @@
 
     var goalPct = dl > 0 ? pctOf(Math.min(mainDone, dl), dl) : 0;
     var goalSub = '<div class="memo-goal-line"><b>' + mainDone + "</b><span>/ " + dl + " 词 · 今日已背</span></div>" + bar(goalPct, "bar-green");
+    var allocHTML = '<div class="memo-alloc">' +
+        '<span class="memo-alloc-title">今日分配</span>' +
+        '<span class="alloc-chip review">' + icon("shuffle", 13) + "复习 " + dueN + "</span>" +
+        '<span class="alloc-plus">+</span>' +
+        '<span class="alloc-chip newword">' + icon("cards", 13) + "新词 " + newN + "</span>" +
+        '<span class="memo-alloc-eq">共 ' + (dueN + newN) + " 词 · 目标 " + dl + " 词/天</span>" +
+      "</div>";
     var primary, hint = "";
     if (dayDone) {
       if (todayChecked) {
         primary = '<span class="checked-chip">' + icon("check", 15) + " 今日已打卡</span>";
-        hint = nextPos ? "今天的目标完成了，想多背可以在旁边单独背某个单元（也会计入总进度）。" : "全部单词都背完了，想巩固可以「复习到期词」。";
+        hint = nextPos ? "今天的目标完成了，想多背可以在旁边单独背某个单元（也会计入总进度）。" : "今天的到期复习清完了，新词也全部背完了。";
       } else {
         primary = '<button class="btn btn-checkin btn-lg btn-block" data-action="check-in">' + icon("spark", 18) + " 打卡（叮～）</button>";
-        hint = "今天的背词目标完成了！点一下打卡，响一声“叮”并跳到打卡日历。";
+        hint = "今天的背词目标完成了！点开打卡，响一声“叮”并跳到打卡日历。";
       }
-    } else if (nextPos) {
+    } else if (plan.queue.length > 0) {
       primary = '<button class="btn btn-primary btn-lg btn-block" data-action="start-memo">' + (mainDone > 0 ? "继续背" : "开始背") + "</button>";
-      hint = "按单元顺序一个词一个词往下背，这次还要背 " + Math.max(0, dl - mainDone) + " 个词。";
+      hint = "先清到期复习 " + dueN + " 个，剩下的 " + newN + " 个名额安排新词（复习优先：复习多，新词自动变少）。";
     } else {
       primary = '<span class="checked-chip">' + icon("check", 15) + " 全部单词已背完</span>";
     }
-    var reviewBtn = dueN > 0
-      ? '<button class="btn btn-secondary btn-lg" data-action="start-review-memo">' + icon("shuffle", 16) + " 复习到期词（" + dueN + " 个）</button>"
-      : "";
     var goalCard = '<div class="panel memo-goal-card">' +
         '<div class="memo-goal-head">' +
           '<div class="panel-label" style="margin:0">今日目标</div>' +
           dailyLearnInput() +
         "</div>" +
-        goalSub +
-        '<div class="memo-goal-actions">' + primary + reviewBtn + "</div>" +
+        goalSub + allocHTML +
+        '<div class="memo-goal-actions">' + primary + "</div>" +
         (hint ? '<p class="hint-line memo-goal-hint">' + hint + "</p>" : "") +
       "</div>";
 
@@ -546,11 +553,11 @@
         "<li><b>模糊</b>：欠 2 次「认识」；<b>忘记</b>：欠 3 次「认识」。欠账还清前这个词会排在本单元最后——背完本单元的其它词马上巩固，不拖到后面单元。</li>" +
         "<li><b>熟知</b>：已完全掌握，以后永远不再安排。</li>" +
         "<li>欠账清零 = 背过这个词，计入<b>总进度</b>（主流程、单元单独背都算，每个词只算一次）。</li>" +
-        "<li><b>今日目标</b>只算「开始背」主流程背的词；单元单独背不占今日目标。</li>" +
-        "<li>长期间隔由 FSRS 自动安排（和 Anki 同一套算法），可随时点「复习到期词」。</li>" +
+        "<li><b>今日目标 = 复习 + 新词</b>：到期复习优先占名额，剩下的名额自动分配给新词；复习多了，新词自动变少。单元单独背不占今日目标。</li>" +
+        "<li><b>新词第二天必复习</b>：新词第一次反馈后，第二天（凌晨 4 点后）就安排第一次复习；之后的间隔由 FSRS 自动安排（和 Anki 同一套算法）。</li>" +
         "</ul></details>";
 
-    return pageHead("MEMORIZE", "墨墨背词", "设置今日目标 → 点「开始背」→ 按单元顺序一个词一个词往下背；想单独背哪一课，点旁边的小列表。") +
+    return pageHead("MEMORIZE", "墨墨背词", "设置今日目标 → 点「开始背」→ 先复习到期的词，再按单元顺序背新词；想单独背哪一课，点旁边的小列表。") +
       '<div class="memo-layout">' +
         '<div class="memo-main">' + totalCard + goalCard + "</div>" +
         '<aside class="memo-side">' +
@@ -568,7 +575,12 @@
     }
     if (m.kind === "unit") parts.push('<span class="memo-ctx-kind unit">单独背 · 计入总进度</span>');
     else if (m.kind === "review") parts.push('<span class="memo-ctx-kind review">到期复习</span>');
-    else parts.push('<span class="memo-ctx-kind">今日目标 ' + D.mainDoneToday() + " / " + D.dailyLearn() + "</span>");
+    else {
+      var pw = D.getProg(w.id);
+      var isRev = !!(pw && pw.learned);
+      parts.push('<span class="memo-ctx-kind ' + (isRev ? "review" : "new") + '">' + (isRev ? "复习" : "新词") + "</span>");
+      parts.push('<span class="memo-ctx-kind">今日目标 ' + D.mainDoneToday() + " / " + D.dailyLearn() + "</span>");
+    }
     if (m.retry && m.retry[w.id]) {
       var pr = D.getProg(w.id);
       var debt = (pr && pr.debtDay === D.todayKey() && !pr.suspended) ? (pr.debt || 0) : 0;
@@ -682,9 +694,13 @@
     var title, scoreLine = "", note = "";
     if (m.kind === "main") {
       title = dayDone ? "今日目标完成！" : "这一组背完了";
-      scoreLine = dayDone
-        ? '<div class="result-score-line"><b>' + mainDone + "</b><span>/ " + dl + " 词 · 今日目标</span></div>"
-        : "";
+      if (dayDone && mainDone < dl && !D.nextPos()) {
+        scoreLine = '<div class="result-score-line"><b>' + learned + "</b><span>/ " + totalWords + " 词 · 全部背完</span></div>";
+      } else {
+        scoreLine = dayDone
+          ? '<div class="result-score-line"><b>' + mainDone + "</b><span>/ " + dl + " 词 · 今日目标</span></div>"
+          : "";
+      }
       note = "总进度：已背 " + learned + " / " + totalWords + " 词。" + (dayDone ? "" : "今日目标还差 " + Math.max(0, dl - mainDone) + " 个词。");
     } else if (m.kind === "unit") {
       title = "单独背完成";

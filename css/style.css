@@ -906,3 +906,11 @@ a { color: var(--blue); }
   .memo-goal-head { flex-wrap: wrap; }
   .memo-hero-where { flex-wrap: wrap; }
 }
+.memo-alloc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 2px; font-size: 13px; color: var(--ink-2); }
+.memo-alloc-title { font-weight: 700; color: var(--ink); margin-right: 2px; }
+.alloc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+.alloc-chip.review { background: var(--orange-soft); color: #b45309; }
+.alloc-chip.newword { background: var(--blue-soft); color: #0064c8; }
+.alloc-plus { color: var(--ink-3); font-weight: 700; }
+.memo-alloc-eq { color: var(--ink-3); font-size: 12px; }
+.memo-ctx-kind.new { background: var(--blue-soft); color: #0064c8; }
