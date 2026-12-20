@@ -496,6 +496,23 @@
   NS.normZh = normZh;
   NS.levenshtein = levenshtein;
 
+  // 指出拼写差在哪：少写 / 多写 / 把 X 写成了 Y
+  function typoDiff(expected, input) {
+    var norm = function (x) {
+      return String(x == null ? "" : x).toLowerCase().replace(/[.,!?;:'"„“”()\[\]…\-–—\s]/g, "");
+    };
+    var e = norm(expected), u = norm(input);
+    if (e === u) return "";
+    var p0 = 0;
+    while (p0 < e.length && p0 < u.length && e.charAt(p0) === u.charAt(p0)) p0++;
+    var s0 = 0;
+    while (s0 < e.length - p0 && s0 < u.length - p0 && e.charAt(e.length - 1 - s0) === u.charAt(u.length - 1 - s0)) s0++;
+    var eb = e.slice(p0, e.length - s0), ub = u.slice(p0, u.length - s0);
+    if (!ub) return "少写了「" + eb + "」";
+    if (!eb) return "多写了「" + ub + "」";
+    return "把「" + eb + "」写成了「" + ub + "」";
+  }
+  NS.typoDiff = typoDiff;
   NS.gradeGerman = function (word, input) {
     var u = foldDe(input);
     if (!u) return { ok: false, empty: true };
@@ -544,7 +561,8 @@
     var len = foldDe(word.answer).length;
     var tol = len >= 8 ? 2 : (len >= 4 ? 1 : 0);
     if (best <= tol) {
-      return { ok: false, near: true, note: "就差一点点！正确拼写：" + word.answer };
+      var diff = typoDiff(bestText, input);
+      return { ok: false, near: true, note: "就差一点点！正确拼写：" + bestText + (diff ? "（" + diff + "）" : "") };
     }
     return { ok: false, near: false, note: "" };
   };

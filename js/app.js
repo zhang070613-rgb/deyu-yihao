@@ -239,6 +239,27 @@
       default: return renderHome();
     }
   }
+  function autoPracticeCheckinAndGo() {
+    // #/autocheckin/practice：帮用户完成今天的听写默写打卡并跳到打卡日历
+    var today = D.todayKey();
+    var pd = D.practiceToday();
+    if (!D.isPracticeChecked(today)) {
+      if (!pd.doneFlag) {
+        toast("今天的默写还没完成，先做完再来打卡（还差 " + pd.remaining + " 题）");
+      } else {
+        var rec = S.checkins[today] || (S.checkins[today] = {});
+        rec.practice = true; rec.practiceTs = Date.now(); rec.practiceCount = pd.done; rec.practiceCorrect = pd.correct;
+        S.checkins[today] = rec;
+        D.save();
+        if (AM.playDing) { try { AM.playDing(); } catch (e) {} }
+        toast("默写打卡成功！叮～");
+      }
+    }
+    App.calState = { memo: { year: false, offset: 0, sel: today }, practice: { year: false, offset: 0, sel: today } };
+    App.calSelected = today;
+    App.currentDay = today;
+    if (location.hash === "#/calendar") render(); else location.hash = "#/calendar";
+  }
   function autoCheckinAndGo() {
     // 仅用于 #/autocheckin：直接帮用户完成今天的墨墨背词打卡并跳到打卡日历
     var today = D.todayKey();
@@ -259,7 +280,7 @@
   }
   function render() {
     var route = getRoute();
-    if (route.name === "autocheckin") { autoCheckinAndGo(); return; }
+    if (route.name === "autocheckin") { if (route.param === "practice") autoPracticeCheckinAndGo(); else autoCheckinAndGo(); return; }
     var focus = isFocus(route);
     var view = routeView(route);
     if (focus) {
