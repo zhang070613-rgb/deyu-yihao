@@ -860,28 +860,12 @@
   }
   function renderPracticeSetup() {
     var mode = S.settings.mode || "listen-de";
-    var wrongN = Object.keys(S.wrongVocab).length;
     var pd = D.practiceToday();
     var practiceChecked = D.isPracticeChecked();
     var plan = practiceStartPlan();
     var us = plan.us;
     var useCnt = plan.useCnt;
-    var startLabel;
-    if (useCnt <= 0) {
-      startLabel = "这个单元在当前题型下没有可默写的题";
-    } else if (plan.extraRound) {
-      startLabel = "再练一组（额外 " + useCnt + " 题）";
-    } else if (useCnt < pd.remaining) {
-      startLabel = "开始默写（本轮 " + useCnt + " 题）";
-    } else {
-      startLabel = "开始默写（本轮 " + useCnt + " 题，正好完成今日目标）";
-    }
-    var planNote = "";
-    if (us.usable > 0 && !plan.extraRound && useCnt < pd.remaining) {
-      planNote = '<p class="hint-line">今日还差 ' + pd.remaining + " 题；这个单元只能出 " + us.usable + " 题，本轮先做 " + useCnt + " 题，做完可换单元继续。</p>";
-    } else if (plan.extraRound && useCnt > 0) {
-      planNote = '<p class="hint-line">今日默写目标已完成；想多练可以再来一组，额外练习也会继续累计。</p>';
-    }
+    var done = pd.doneFlag;
     var cards = Object.keys(MODES).map(function (k) {
       var m = MODES[k];
       return '<button class="mode-card ' + (mode === k ? "on" : "") + '" data-action="set-practice-mode" data-val="' + k + '">' +
@@ -890,19 +874,35 @@
         '<span class="mode-radio">' + (mode === k ? icon("check", 14) : "") + "</span>" +
       "</button>";
     }).join("");
-    return pageHead("DICTATION", "听写 · 默写", "设好每日默写题量 → 选单元 → 选题型 → 开始默写。") +
+    var startBtn;
+    if (done) startBtn = '<span class="checked-chip">' + icon("check", 15) + " 今日已练完</span>";
+    else if (useCnt <= 0) startBtn = '<span class="checked-chip">' + icon("check", 15) + " 这个范围没有可练的词</span>";
+    else startBtn = '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice">' + (pd.done > 0 ? "继续练当天（还剩 " + useCnt + " 题）" : "练当天（" + useCnt + " 题）") + "</button>";
+    var planNote = "";
+    if (!done && useCnt > 0 && useCnt < pd.remaining) {
+      planNote = '<p class="hint-line" style="text-align:left">今日还差 ' + pd.remaining + " 题；当前范围只能出 " + useCnt + " 题，做完可在下面「调整范围 / 题型」里换个范围继续。</p>";
+    }
+    var statusText = done
+      ? "今日已练完 " + pd.done + " / " + pd.target + " 题，收工！"
+      : (pd.target > 0 ? "今天还差 " + pd.remaining + " 题" : "还没设每日题量：先在下面设个题量");
+    var statusSub = "范围：" + esc(D.scopeLabel(plan.scope)) + " · 题型：" + esc(modeLabel(mode));
+    return pageHead("DICTATION", "听写 · 默写", "设好每天的题量，点「练当天」；练满今天的量就完成，别的不用管。") +
       practiceTodayPanel(pd, practiceChecked) +
-      '<div class="panel">' +
-        '<div class="panel-label">选择默写单元</div>' + scopePills() +
-        unitStatsHTML(plan.scope) +
-      "</div>" +
-      '<div class="panel">' +
-        '<div class="panel-label">选择题型</div>' +
-        '<div class="mode-grid" style="margin-bottom:16px">' + cards + "</div>" +
-        '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>错题规则（和墨墨背词一致）：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排到队尾，必须再写对 2 次才抵消、进度条才 +1；再错再加 2 次。</div></div>" +
-        '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice"' + (useCnt <= 0 ? " disabled" : "") + ">" + startLabel + "</button>" +
+      '<div class="panel practice-go">' +
+        '<div class="practice-go-row">' +
+          '<div class="practice-go-info"><b>' + statusText + "</b><span>" + statusSub + "</span></div>" +
+          '<div class="practice-go-cta">' + startBtn + "</div>" +
+        "</div>" +
         planNote +
-        (wrongN ? '<button class="btn btn-secondary btn-block" data-action="start-practice-wrong">只练错题（' + wrongN + " 个）</button>" : "") +
+        (done ? '<p class="hint-line" style="text-align:left">明天的量明天再来练；错题去「错题本」板块单独练。</p>' : "") +
+        '<details class="practice-more">' +
+          "<summary>调整范围 / 题型（可选）</summary>" +
+          '<div class="panel-label" style="margin-top:14px">选择默写单元</div>' + scopePills() +
+          unitStatsHTML(plan.scope) +
+          '<div class="panel-label" style="margin-top:14px">选择题型</div>' +
+          '<div class="mode-grid" style="margin-bottom:0">' + cards + "</div>" +
+          '<div class="memo-limit-note" style="margin-top:14px">' + icon("cards", 16) + "<div><b>错题规则：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排到队尾，写对 2 次才抵消、进度 +1；再错再加 2 次。错题自动进错题本，去「错题本」板块单独练。</div></div>" +
+        "</details>" +
       "</div>" +
       '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点、<b>词与词之间的空格</b>都不敏感（<b>derMann = der Mann</b>）；但把空格插进单词中间（如 <b>Gu ten</b>）会判错并提示。ä/ö/ü/ß 可写 ae/oe/ue/ss，或按 Alt+A/O/U/S；复数两点 <b>-̈</b> 按 Alt+2。</div></div>";
   }
@@ -1091,19 +1091,19 @@
         ? '<div class="checkin-card done"><div class="checkin-ic">' + icon("check", 26) + '</div><div class="checkin-copy"><b>今日默写已打卡</b><span>打卡日历里已点亮 · 今天默写 ' + pd.done + " / " + pd.target + ' 题</span></div><a class="btn btn-secondary btn-lg" href="#/calendar">查看打卡日历</a></div>'
         : '<div class="checkin-card"><div class="checkin-ic">' + icon("check", 26) + '</div><div class="checkin-copy"><b>今天的默写题量完成了！</b><span>今天默写 ' + pd.done + " / " + pd.target + ' 题 · 点一下打卡，响一声“叮”并跳到打卡日历</span></div><button class="btn btn-checkin btn-lg" data-action="practice-check-in">' + icon("spark", 18) + " 打卡（叮～）</button></div>";
     } else {
-      todayCard = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今日默写进度：" + pd.done + " / " + pd.target + " 题</b>还差 " + pd.remaining + " 题，点「再来一组」继续。</div></div>";
+      todayCard = '<div class="memo-limit-note">' + icon("cards", 16) + "<div><b>今日默写进度：" + pd.done + " / " + pd.target + " 题</b>还差 " + pd.remaining + " 题，点「继续练当天」接着练。</div></div>";
     }
     return '<div class="result-wrap">' +
       '<div class="result-badge ' + (acc >= 80 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
       "<h2>听写完成</h2>" +
       '<div class="result-score-line"><b>' + st.correct + "</b><span>/ " + total + " 题一次答对</span></div>" +
       '<div class="result-meta">一次答对率 ' + acc + "% · 共作答 " + (st.attempts || total) + " 次 · 用时 " + D.fmtTime(sec) + " · 今日默写 " + pd.done + " / " + pd.target + " 题</div>" +
-      (canWrong ? '<div class="review-list"><div class="review-title">这次错的（' + st.wrongList.length + "）</div>" + wrongItems + "</div>" : '<p class="result-note">全对，太强了！换一组继续。</p>') +
+      (canWrong ? '<div class="review-list"><div class="review-title">这次错的（' + st.wrongList.length + "）</div>" + wrongItems + "</div>" : '<p class="result-note">全对，太强了！</p>') +
       todayCard +
       '<div class="result-actions">' +
-        '<button class="btn btn-primary btn-lg" data-action="practice-again">再来一组</button>' +
-        (canWrong ? '<button class="btn btn-secondary btn-lg" data-action="start-practice-wrong">只练错题</button>' : "") +
-        '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>' +
+        (pd.doneFlag
+          ? '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>'
+          : '<button class="btn btn-primary btn-lg" data-action="close-practice">继续练当天（还差 ' + pd.remaining + ' 题）</button><button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>') +
       "</div></div>";
   }
 
