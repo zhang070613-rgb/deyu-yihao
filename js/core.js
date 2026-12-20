@@ -227,12 +227,13 @@
       }
       p.due = p.fsrs.due;
       if (!p.firstDay && p.last) p.firstDay = NS.dateKey(new Date(p.last));
-      // 首次复习对齐（艾宾浩斯/墨墨式）：新词第一次反馈后，第二天（下个学习日 4 点）安排第一次复习
-      if (p.learned && p.fsrs && (p.fsrs.reps || 0) === 1 && p.firstDay) {
+      // 首次复习规则（艾宾浩斯/墨墨式，按认识程度）：新词首次反馈——认识→7 天后复习；模糊/忘记→第二天复习
+      if (p.learned && p.fsrs && (p.fsrs.reps || 0) === 1 && p.firstDay && p.firstRatingToday) {
         var fparts = String(p.firstDay).split("-");
         if (fparts.length === 3) {
-          var firstRev = new Date(+fparts[0], +fparts[1] - 1, +fparts[2] + 1, 4, 0, 0, 0);
-          if (firstRev.getTime() < p.fsrs.due) { p.fsrs.due = firstRev.getTime(); p.fsrs.scheduled_days = 1; p.due = p.fsrs.due; }
+          var firstGap = p.firstRatingToday === "know" || p.firstRatingToday === "easy" ? 7 : 1;
+          var firstRev = new Date(+fparts[0], +fparts[1] - 1, +fparts[2] + firstGap, 4, 0, 0, 0);
+          if (p.fsrs.due !== firstRev.getTime()) { p.fsrs.due = firstRev.getTime(); p.fsrs.scheduled_days = firstGap; p.due = p.fsrs.due; }
         }
       }
       // 时区修正：按真实时间戳（p.last）用当前本地时区重算「学习日」，修正改时区前被存成旧时区日期的记录
@@ -327,11 +328,13 @@
         var firstEver = !p.fsrs || !p.fsrs.reps; // 新词第一次反馈（FSRS 还是空卡）
         NS.scheduleFsrs(p, rating, now);
         if (firstEver) {
-          // 艾宾浩斯/墨墨式：新词当天背完 → 第二天（下个学习日 4 点）就安排第一次复习
+          // 艾宾浩斯/墨墨式首次复习（按认识程度）：认识→7 天后复习；模糊/忘记→第二天复习；之后由 FSRS 接手
+          var firstGap = rating === "know" ? 7 : 1;
           var firstRev = new Date(now); firstRev.setHours(4, 0, 0, 0);
           if (firstRev.getTime() <= now) firstRev.setDate(firstRev.getDate() + 1);
+          firstRev.setDate(firstRev.getDate() + (firstGap - 1));
           p.fsrs.due = firstRev.getTime();
-          p.fsrs.scheduled_days = 1;
+          p.fsrs.scheduled_days = firstGap;
           p.due = p.fsrs.due;
         }
         // 新的一天重新开始计欠账
