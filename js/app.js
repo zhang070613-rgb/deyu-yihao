@@ -1656,7 +1656,7 @@
     }
     return '<div class="cal-detail">' +
       '<div class="cal-detail-date">' + sel.replace(/-/g, " / ") + "</div>" +
-      (rec ? '<span class="chip ' + (kind === "practice" ? "chip-teal" : "chip-green") + '">已打卡</span>' : '<span class="chip chip-gray">未打卡</span>') +
+      (rec ? '<span class="chip ' + "chip-green" + '">已打卡</span>' : '<span class="chip chip-gray">未打卡</span>') +
       (studied && !rec ? '<span class="chip chip-blue">有练习记录</span>' : "") +
       '<div class="cal-detail-lines">' + lines.join("") + "</div></div>";
   }
@@ -1694,7 +1694,7 @@
       "</div>" +
       calDetailHTML(kind, st, recs, today) +
       gridHTML +
-      '<div class="cal-legend"><span><i class="lg checked' + (kind === "practice" ? " teal" : "") + '"></i>已打卡</span><span><i class="lg studied' + (kind === "practice" ? " teal" : "") + '"></i>有练习记录</span><span><i class="lg today"></i>今天</span><span>点任意日期查看当天记录</span></div>' +
+      '<div class="cal-legend"><span><i class="lg checked"></i>已打卡</span><span><i class="lg studied"></i>有练习记录</span><span><i class="lg today"></i>今天</span><span>点任意日期查看当天记录</span></div>' +
       "</div>";
   }
   function renderCalendar() {
