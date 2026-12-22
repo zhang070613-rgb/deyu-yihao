@@ -77,7 +77,7 @@
       return true;
     } catch (e) { return false; }
   }
-  // 加星「嗡」音效：低音锯齿波 + 低通滤波，短促闷响
+  // 加星「叮铃」音效：像流星划过 / 星星闪烁——几颗高音小铃铛快速上行 + 尾音微光
   function playBuzz() {
     try {
       var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -85,16 +85,32 @@
       if (!_actx) _actx = new Ctx();
       if (_actx.state === "suspended") _actx.resume();
       var t = _actx.currentTime;
-      var o1 = _actx.createOscillator(), o2 = _actx.createOscillator();
-      var filt = _actx.createBiquadFilter(), g = _actx.createGain();
-      o1.type = "sawtooth"; o1.frequency.setValueAtTime(165, t);
-      o2.type = "triangle"; o2.frequency.setValueAtTime(82, t);
-      filt.type = "lowpass"; filt.frequency.setValueAtTime(620, t);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.30, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-      o1.connect(filt); o2.connect(filt); filt.connect(g); g.connect(_actx.destination);
-      o1.start(t); o2.start(t); o1.stop(t + 0.3); o2.stop(t + 0.3);
+      // 叮-铃-铃-铃：E6 → G6 → B6 → E7 快速上行，每颗 = 基音 + 两个泛音的钟琴音色
+      var notes = [[1318.51, 0], [1567.98, 0.055], [1975.53, 0.11], [2637.02, 0.165]];
+      notes.forEach(function (n, idx) {
+        var f = n[0], at = t + n[1];
+        var decay = 0.55 + idx * 0.09;
+        [[f, 0.24], [f * 2, 0.09], [f * 3.01, 0.035]].forEach(function (p) {
+          var o = _actx.createOscillator(), g = _actx.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(p[0], at);
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(p[1], at + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+          o.connect(g); g.connect(_actx.destination);
+          o.start(at); o.stop(at + decay + 0.05);
+        });
+      });
+      // 流星尾巴：高音闪烁轻颤收尾
+      var sh = _actx.createOscillator(), sg = _actx.createGain();
+      sh.type = "sine";
+      sh.frequency.setValueAtTime(3951.07, t + 0.2);
+      sh.frequency.exponentialRampToValueAtTime(4698.86, t + 0.5);
+      sg.gain.setValueAtTime(0.0001, t + 0.2);
+      sg.gain.exponentialRampToValueAtTime(0.07, t + 0.22);
+      sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      sh.connect(sg); sg.connect(_actx.destination);
+      sh.start(t + 0.2); sh.stop(t + 0.95);
       return true;
     } catch (e) { return false; }
   }
