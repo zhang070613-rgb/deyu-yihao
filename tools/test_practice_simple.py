@@ -83,20 +83,22 @@ async def main():
         check("今日默写已打卡" in body, "顶部显示今日默写已打卡")
         await page.screenshot(path=os.path.join(OUT, "34_practice_daydone.png"), full_page=True)
 
-        print("== 4. 错题本板块单独练仍可用 ==")
+        print("== 4. 听写练习错题本（⭐ 加星）单独练仍可用 ==")
         await page.evaluate("""() => {
           const S = DEYU.state;
-          S.wrongVocab = { 'u1-01': { count: 1, last: Date.now(), mode: 'listen-de' }, 'u1-02': { count: 2, last: Date.now(), mode: 'zh-de' } };
+          S.starPractice = { 'u1-01': Date.now(), 'u1-02': Date.now() };
           DEYU.save();
         }""")
         await page.goto(BASE + "wrong", wait_until="networkidle")
         await page.wait_for_timeout(250)
+        await page.click('[data-action="wrong-tab"][data-val="practice"]')
+        await page.wait_for_timeout(200)
         body = await page.locator("body").inner_text()
-        check("重练词汇错题（2）" in body, "错题本页有「重练词汇错题（2）」按钮")
+        check("听写练习错题本" in body and "重练听写练习错词（2）" in body, "错题本页有「听写练习错题本」和「重练听写练习错词（2）」按钮")
         await page.click('.wrong-toolbar [data-action="start-practice-wrong"]')
         await page.wait_for_timeout(250)
         wo = await page.evaluate("App.practice && App.practice.wrongOnly")
-        check(wo is True and await page.evaluate("App.practice.qs.length") == 2, "点击进入只练这 2 个错题（错题本入口保留）")
+        check(wo is True and await page.evaluate("App.practice.qs.length") == 2, "点击进入只练这 2 个加星错题")
         await page.click('[data-action="close-practice"]')
         await page.wait_for_timeout(200)
 

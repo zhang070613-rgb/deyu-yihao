@@ -77,9 +77,31 @@
       return true;
     } catch (e) { return false; }
   }
+  // 加星「嗡」音效：低音锯齿波 + 低通滤波，短促闷响
+  function playBuzz() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return false;
+      if (!_actx) _actx = new Ctx();
+      if (_actx.state === "suspended") _actx.resume();
+      var t = _actx.currentTime;
+      var o1 = _actx.createOscillator(), o2 = _actx.createOscillator();
+      var filt = _actx.createBiquadFilter(), g = _actx.createGain();
+      o1.type = "sawtooth"; o1.frequency.setValueAtTime(165, t);
+      o2.type = "triangle"; o2.frequency.setValueAtTime(82, t);
+      filt.type = "lowpass"; filt.frequency.setValueAtTime(620, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.30, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+      o1.connect(filt); o2.connect(filt); filt.connect(g); g.connect(_actx.destination);
+      o1.start(t); o2.start(t); o1.stop(t + 0.3); o2.stop(t + 0.3);
+      return true;
+    } catch (e) { return false; }
+  }
   window.AudioMgr = {
     stop: stop,
     playDing: playDing,
+    playBuzz: playBuzz,
     speak: speak,
     setRate: function (r) { currentRate = r; },
     getRate: function () { return currentRate; },

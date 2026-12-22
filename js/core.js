@@ -159,6 +159,10 @@
       vocab: {},
       wrongVocab: {},
       wrongGrammar: {},
+      starMemo: {},
+      starPractice: {},
+      starGrammar: {},
+      starExam: {},
       grammar: {},
       grammarQ: {},
       daily: {},
@@ -194,8 +198,13 @@
     var out = Object.assign(base, s || {});
     out.settings = Object.assign(base.settings, (s && s.settings) || {});
     out.vocab = (s && s.vocab) || {};
-    out.wrongVocab = (s && s.wrongVocab) || {};
-    out.wrongGrammar = (s && s.wrongGrammar) || {};
+    // 旧版答错自动收词的 wrongVocab / wrongGrammar 已弃用：现在只有点 ⭐ 加星的词 / 题才进错题本
+    out.wrongVocab = {};
+    out.starMemo = (s && s.starMemo) || {};
+    out.starPractice = (s && s.starPractice) || {};
+    out.starGrammar = (s && s.starGrammar) || {};
+    out.starExam = (s && s.starExam) || {};
+    out.wrongGrammar = {};
     out.grammar = (s && s.grammar) || {};
     out.grammarQ = (s && s.grammarQ) || {};
     out.daily = (s && s.daily) || {};
@@ -393,7 +402,7 @@
         p.debt += NS.DEBT.forget;
         p.repeatToday = true;
         completed = false;
-        NS.addWrongVocab(id, "memorize");
+        // 不再自动收进错题本：只有卡片上点 ⭐ 加星的词才进
       }
     }
     if (completed) {
@@ -408,25 +417,52 @@
     return { isNew: isNew, firstToday: firstToday, due: p.due, fsrs: p.fsrs, suspended: !!p.suspended, debt: p.debt, completed: completed };
   };
 
-  /* ---------- 错题本 ---------- */
-  NS.addWrongVocab = function (id, mode) {
-    var w = NS.words.filter(function (x) { return x.id === id; })[0];
-    if (!w) return;
-    var e = NS.state.wrongVocab[id] || (NS.state.wrongVocab[id] = { count: 0, last: 0, mode: mode || "" });
-    e.count += 1; e.last = Date.now(); e.mode = mode || e.mode;
+  /* ---------- 错题本（⭐ 加星收藏：墨墨背词 / 听写练习 / 语法 13 章 / 模拟考试 分开收） ---------- */
+  // 只有点 ⭐ 加星的词 / 题才进错题本；答错不自动收
+  function starMap(kind) {
+    if (kind === "memo") return NS.state.starMemo || (NS.state.starMemo = {});
+    if (kind === "practice") return NS.state.starPractice || (NS.state.starPractice = {});
+    if (kind === "grammar") return NS.state.starGrammar || (NS.state.starGrammar = {});
+    return NS.state.starExam || (NS.state.starExam = {});
+  }
+  NS.isStarred = function (kind, id) { return !!starMap(kind)[id]; };
+  NS.setStar = function (kind, id, on) {
+    if (kind === "grammar") { if (!NS.gQById[id]) return false; }
+    else if (!NS.byId[id]) return false;
+    var m = starMap(kind);
+    if (on) { if (!m[id]) m[id] = Date.now(); }
+    else delete m[id];
     NS.save();
+    return !!m[id];
   };
-  NS.addWrongGrammar = function (qid) {
-    if (!NS.gQById[qid]) return;
-    var e = NS.state.wrongGrammar[qid] || (NS.state.wrongGrammar[qid] = { count: 0, last: 0, chapterId: NS.gQById[qid].chapterId });
-    e.count += 1; e.last = Date.now();
+  NS.toggleStar = function (kind, id) {
+    return NS.setStar(kind, id, !NS.isStarred(kind, id));
+  };
+  NS.removeStar = function (kind, id) { return NS.setStar(kind, id, false); };
+  NS.starCount = function (kind) { return Object.keys(starMap(kind)).length; };
+  // 按词库单元顺序返回加星的词 id
+  NS.starIds = function (kind) {
+    var m = starMap(kind);
+    return NS.words.filter(function (w) { return !!m[w.id]; }).map(function (w) { return w.id; });
+  };
+  // 模拟考试错题本：每道错题 = key（词汇 v:wordId / 语法 g:qid）+ {kind, wordId/qid, mode, ts}
+  NS.examWrongKey = function (it) { return it.kind === "vocab" ? "v:" + it.wordId : "g:" + it.qid; };
+  NS.isExamStarred = function (key) { return !!(NS.state.starExam || {})[key]; };
+  NS.setExamStar = function (key, item) {
+    var m = NS.state.starExam || (NS.state.starExam = {});
+    if (item) {
+      if (!m[key]) m[key] = { kind: item.kind, wordId: item.wordId || "", qid: item.qid || "", mode: item.mode || "", ts: Date.now() };
+    } else delete m[key];
     NS.save();
+    return !!m[key];
   };
-  NS.removeWrongVocab = function (id) {
-    if (NS.state.wrongVocab[id]) { delete NS.state.wrongVocab[id]; NS.save(); }
-  };
-  NS.removeWrongGrammar = function (qid) {
-    if (NS.state.wrongGrammar[qid]) { delete NS.state.wrongGrammar[qid]; NS.save(); }
+  NS.removeExamStar = function (key) { return NS.setExamStar(key, null); };
+  NS.examStarEntries = function () {
+    var m = NS.state.starExam || {};
+    return Object.keys(m).map(function (k) {
+      var e = m[k];
+      return { key: k, kind: e.kind, wordId: e.wordId || "", qid: e.qid || "", mode: e.mode || "", ts: e.ts || 0 };
+    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
   };
   // 每道语法题的练习记录（今天做过的今天不再出；progress 显示 已练/总数）
   NS.recordGrammarQ = function (qid, ok) {
@@ -989,11 +1025,17 @@
       var g = NS.state.grammar[ch.id];
       if (g && g.done > 0) { gDone++; gBestSum += g.bestTotal ? (g.best / g.bestTotal) : 0; }
     });
+    var starAll = {};
+    Object.keys(NS.state.starMemo || {}).forEach(function (id) { starAll[id] = true; });
+    Object.keys(NS.state.starPractice || {}).forEach(function (id) { starAll[id] = true; });
     return {
       totalWords: NS.words.length,
       seen: seen, mastered: mastered, due: due,
-      wrongVocab: Object.keys(NS.state.wrongVocab).length,
-      wrongGrammar: Object.keys(NS.state.wrongGrammar).length,
+      wrongVocab: Object.keys(starAll).length,
+      starMemo: Object.keys(NS.state.starMemo || {}).length,
+      starPractice: Object.keys(NS.state.starPractice || {}).length,
+      wrongGrammar: Object.keys(NS.state.starGrammar || {}).length,
+      wrongExam: Object.keys(NS.state.starExam || {}).length,
       totalAnswered: totalA, totalCorrect: totalC,
       accuracy: totalA ? Math.round(totalC / totalA * 100) : 0,
       streak: streak, studyDays: studyDays,

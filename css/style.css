@@ -968,3 +968,28 @@ a { color: var(--blue); }
 .g-prog-line { margin-top: 8px; font-size: 12.5px; color: var(--ink-2); }
 .g-practice-cta .g-prog-line b { display: inline; font-size: 13px; color: var(--ink); }
 .g-practice-cta .bar { margin-top: 6px; max-width: 320px; }
+
+/* ---------- ⭐ 加星收藏（墨墨背词 / 听写 卡片）+ 双错题本 ---------- */
+.memo-card-shell { position: relative; width: 100%; max-width: 460px; display: flex; justify-content: center; }
+.star-btn {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  border: 1.5px solid var(--line); background: #fff; color: #b8b8c0; cursor: pointer; padding: 0;
+  transition: transform .1s ease, color .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.star-btn svg { fill: none; }
+.star-btn:hover { border-color: #ffd27a; color: #f0a500; }
+.star-btn:active { transform: scale(.9); }
+.star-btn.on { background: #fff8e1; border-color: #ffd27a; color: #ffb400; box-shadow: 0 4px 14px rgba(255,180,0,.22); }
+.star-btn.on svg { fill: #ffc419; stroke: #f0a500; }
+.star-btn.star-card { position: absolute; top: 16px; right: 16px; z-index: 3; }
+.star-btn.star-inline { width: 34px; height: 34px; flex: none; }
+.wrong-count.star { color: #b45309; background: #fff3e0; display: inline-flex; align-items: center; gap: 4px; }
+.wrong-count.star .ic { fill: #ffc419; stroke: #f0a500; }
+.seg { flex-wrap: wrap; max-width: 100%; }
+@media (max-width: 560px) {
+  .seg { display: flex; }
+  .seg-btn { padding: 8px 10px; font-size: 12.5px; }
+  .star-btn.star-card { top: 12px; right: 12px; width: 36px; height: 36px; }
+}
+.review-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.review-top .star-btn.star-inline { width: 32px; height: 32px; }
