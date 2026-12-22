@@ -17,7 +17,6 @@ async def main():
         await page.reload(wait_until="networkidle")
         await page.wait_for_timeout(300)
         await page.click(".practice-more summary"); await page.wait_for_timeout(150)
-        await page.click('[data-action="set-practice-scope"][data-val="u1"]'); await page.wait_for_timeout(250)
         txt = await page.locator("main").inner_text()
         nums = await page.locator(".us-nums > div").all_inner_texts()
         print("has 需跳过:", "需跳过" in txt, "| tiles:", [n.replace("\n", " ") for n in nums])

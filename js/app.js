@@ -158,14 +158,6 @@
       return '<button class="pill ' + (cur === it.v ? "on" : "") + '" data-action="set-scope" data-val="' + it.v + '">' + it.label + "</button>";
     }).join("") + "</div>";
   }
-  // 听写页专用：六枚单元 pill，高亮 = 现在默写到的单元；点一下 = 从这一单元第 1 个词开始（之后按单元顺序自动往下排）
-  function practiceScopePills() {
-    var pos = D.practicePosInfo();
-    return '<div class="pill-row">' + D.units.map(function (u) {
-      return '<button class="pill ' + (pos.unit === u.unit ? "on" : "") + '" data-action="set-practice-scope" data-val="u' + u.unit + '">' +
-        esc(u.name.replace("预备单元", "预备")) + "</button>";
-    }).join("") + "</div>";
-  }
   function countPills(action, opts, current) {
     return '<div class="pill-row">' + opts.map(function (n) {
       return '<button class="pill ' + (Number(current) === n ? "on" : "") + '" data-action="' + action + '" data-val="' + n + '">' + n + " 题</button>";
@@ -918,7 +910,7 @@
       return '<span class="us-chain-item' + (pos.unit === u.unit ? " cur" : "") + '">' + esc(u.name.replace("预备单元", "预备")) + " " + u.count + "</span>";
     }).join('<span class="us-chain-arrow">→</span>');
     return '<div class="unit-stats">' +
-      '<div class="us-title">全部词库 ' + us.total + " 题 · 按单元顺序排好</div>" +
+      '<div class="us-title">全部词库 ' + us.total + " 题 · 按单元顺序排好（接着上次位置往下排）</div>" +
       '<div class="us-nums">' +
         '<div><b>' + us.total + '</b><span>共多少题</span></div>' +
         '<div><b>' + us.words + '</b><span>单词</span></div>' +
@@ -926,7 +918,7 @@
         '<div class="ok"><b>' + us.usable + '</b><span>全部可默写</span></div>' +
       "</div>" +
       '<div class="us-chain">' + chain + "</div>" +
-      '<div class="us-note">从「现在默写到」的位置开始，按 预备一 → 预备六 的单元顺序连续出题：一个单元出完自动接着下一单元，输入多少题就连续出多少题（全部 ' + us.total + " 词排完一圈再从预备一接着排），不用手动换范围。</div>" +
+      '<div class="us-note">默写永远从「现在默写到」的位置接着往下排（不用选范围、也不会重置位置）：按 预备一 → 预备六 的单元顺序连续出题，一个单元出完自动接着下一单元，输入多少题就连续出多少题（全部 ' + us.total + " 词排完一圈再从预备一接着排）。</div>" +
       "</div>";
   }
   function practiceStartPlan() {
@@ -977,13 +969,11 @@
         planNote +
         (done ? '<p class="hint-line" style="text-align:left">明天的量明天再来练；错题去「错题本」板块单独练。</p>' : "") +
         '<details class="practice-more"' + (App.practiceMoreOpen ? " open" : "") + ">" +
-          "<summary>调整范围 / 题型（可选）</summary>" +
-          '<div class="panel-label" style="margin-top:14px">从哪个单元开始默写</div>' + practiceScopePills() +
-          '<p class="hint-line" style="text-align:left">点一个单元 = 从这一单元第 1 个词开始；不点就接着上次的位置往下排。</p>' +
+          "<summary>调整题型 / 看默写顺序（可选）</summary>" +
           practiceOrderOverview() +
           '<div class="panel-label" style="margin-top:14px">选择题型</div>' +
           '<div class="mode-grid" style="margin-bottom:0">' + cards + "</div>" +
-          '<div class="memo-limit-note" style="margin-top:14px">' + icon("cards", 16) + "<div><b>错题规则：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排到队尾，写对 2 次才抵消、进度 +1；再错再加 2 次。错题自动进错题本，去「错题本」板块单独练。</div></div>" +
+          '<div class="memo-limit-note" style="margin-top:16px">' + icon("cards", 16) + "<div><b>错题规则：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排在<b>本单元</b>最后一题后面再练，写对 2 次才抵消、进度 +1；再错再加 2 次。想收进错题本就在卡片上点 ⭐（不会自动收）。</div></div>" +
         "</details>" +
       "</div>" +
       '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点、<b>词与词之间的空格</b>都不敏感（<b>derMann = der Mann</b>）；但把空格插进单词中间（如 <b>Gu ten</b>）会判错并提示。ä/ö/ü/ß 可写 ae/oe/ue/ss，或按 Alt+A/O/U/S；复数两点 <b>-̈</b> 按 Alt+2。</div></div>";
@@ -2069,12 +2059,6 @@
         S.settings.mode = val; D.save(); return;
       case "set-scope":
         S.settings.scope = val; D.save(); render(); return;
-      case "set-practice-scope": {
-        // 听写页：点单元 = 从这一单元第 1 个词开始，之后按单元顺序自动往下排
-        var pws = D.getScopeWords(val);
-        if (pws.length) { D.jumpPracticePos(pws[0].id); toast("从 " + D.scopeLabel(val) + " 第 1 个词开始，按单元顺序往下排"); }
-        render(); return;
-      }
       case "set-practice-mode":
         S.settings.mode = val; D.save(); render(); return;
       case "set-practice-count":
