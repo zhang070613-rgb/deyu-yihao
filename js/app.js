@@ -20,7 +20,8 @@
     modal: null,
     toastTimer: null,
     calSelected: null,
-    currentDay: null
+    currentDay: null,
+    practiceMoreOpen: false
   };
 
   /* ---------------- 图标 ---------------- */
@@ -154,6 +155,14 @@
     }));
     return '<div class="pill-row">' + items.map(function (it) {
       return '<button class="pill ' + (cur === it.v ? "on" : "") + '" data-action="set-scope" data-val="' + it.v + '">' + it.label + "</button>";
+    }).join("") + "</div>";
+  }
+  // 听写页专用：六枚单元 pill，高亮 = 现在默写到的单元；点一下 = 从这一单元第 1 个词开始（之后按单元顺序自动往下排）
+  function practiceScopePills() {
+    var pos = D.practicePosInfo();
+    return '<div class="pill-row">' + D.units.map(function (u) {
+      return '<button class="pill ' + (pos.unit === u.unit ? "on" : "") + '" data-action="set-practice-scope" data-val="u' + u.unit + '">' +
+        esc(u.name.replace("预备单元", "预备")) + "</button>";
     }).join("") + "</div>";
   }
   function countPills(action, opts, current) {
@@ -835,35 +844,41 @@
       checkinHTML +
       "</div>";
   }
-  function unitStatsHTML(scope) {
-    var us = D.unitStats(scope);
+  // 题量总览：全部词库按单元顺序排好，高亮当前默写到的单元
+  function practiceOrderOverview() {
+    var us = D.unitStats("all");
+    var pos = D.practicePosInfo();
+    var chain = D.units.map(function (u) {
+      return '<span class="us-chain-item' + (pos.unit === u.unit ? " cur" : "") + '">' + esc(u.name.replace("预备单元", "预备")) + " " + u.count + "</span>";
+    }).join('<span class="us-chain-arrow">→</span>');
     return '<div class="unit-stats">' +
-      '<div class="us-title">' + esc(D.scopeLabel(scope)) + " · 题量统计</div>" +
+      '<div class="us-title">全部词库 ' + us.total + " 题 · 按单元顺序排好</div>" +
       '<div class="us-nums">' +
         '<div><b>' + us.total + '</b><span>共多少题</span></div>' +
         '<div><b>' + us.words + '</b><span>单词</span></div>' +
         '<div><b>' + us.sentences + '</b><span>句子 / 短语</span></div>' +
         '<div class="ok"><b>' + us.usable + '</b><span>全部可默写</span></div>' +
       "</div>" +
-      '<div class="us-note">单词 ' + us.words + " + 句子/短语 " + us.sentences + " = 共 " + us.total + " 题；听音写词 / 听音写中文 / 看中文写德语 / 混合，所有题型都能练。</div>" +
+      '<div class="us-chain">' + chain + "</div>" +
+      '<div class="us-note">从「现在默写到」的位置开始，按 预备一 → 预备六 的单元顺序连续出题：一个单元出完自动接着下一单元，输入多少题就连续出多少题（全部 ' + us.total + " 词排完一圈再从预备一接着排），不用手动换范围。</div>" +
       "</div>";
   }
   function practiceStartPlan() {
-    var scope = S.settings.scope || "all";
     var mode = S.settings.mode || "listen-de";
     var pd = D.practiceToday();
-    var us = D.unitStats(scope);
+    var pos = D.practicePosInfo();
+    var pool = D.words.length;
     var want = pd.remaining > 0 ? pd.remaining : (pd.target > 0 ? pd.target : 10);
-    var useCnt = Math.max(0, Math.min(want, us.usable));
+    var useCnt = Math.max(0, Math.min(want, pool));
     var extraRound = pd.remaining <= 0;
-    return { scope: scope, mode: mode, pd: pd, us: us, want: want, useCnt: useCnt, extraRound: extraRound };
+    return { mode: mode, pd: pd, pos: pos, pool: pool, want: want, useCnt: useCnt, extraRound: extraRound };
   }
   function renderPracticeSetup() {
     var mode = S.settings.mode || "listen-de";
     var pd = D.practiceToday();
     var practiceChecked = D.isPracticeChecked();
     var plan = practiceStartPlan();
-    var us = plan.us;
+    var pos = plan.pos;
     var useCnt = plan.useCnt;
     var done = pd.doneFlag;
     var cards = Object.keys(MODES).map(function (k) {
@@ -876,17 +891,17 @@
     }).join("");
     var startBtn;
     if (done) startBtn = '<span class="checked-chip">' + icon("check", 15) + " 今日已练完</span>";
-    else if (useCnt <= 0) startBtn = '<span class="checked-chip">' + icon("check", 15) + " 这个范围没有可练的词</span>";
+    else if (useCnt <= 0) startBtn = '<span class="checked-chip">' + icon("check", 15) + " 词库暂时没有可练的词</span>";
     else startBtn = '<button class="btn btn-primary btn-lg btn-block" data-action="start-practice">' + (pd.done > 0 ? "继续练当天（还剩 " + useCnt + " 题）" : "练当天（" + useCnt + " 题）") + "</button>";
     var planNote = "";
     if (!done && useCnt > 0 && useCnt < pd.remaining) {
-      planNote = '<p class="hint-line" style="text-align:left">今日还差 ' + pd.remaining + " 题；当前范围只能出 " + useCnt + " 题，做完可在下面「调整范围 / 题型」里换个范围继续。</p>";
+      planNote = '<p class="hint-line" style="text-align:left">今日还差 ' + pd.remaining + " 题；全部词库共 " + plan.pool + " 个词，这轮先出 " + useCnt + " 题（排完一圈自动从头接着排）。</p>";
     }
     var statusText = done
       ? "今日已练完 " + pd.done + " / " + pd.target + " 题，收工！"
       : (pd.target > 0 ? "今天还差 " + pd.remaining + " 题" : "还没设每日题量：先在下面设个题量");
-    var statusSub = "范围：" + esc(D.scopeLabel(plan.scope)) + " · 题型：" + esc(modeLabel(mode));
-    return pageHead("DICTATION", "听写 · 默写", "设好每天的题量，点「练当天」；练满今天的量就完成，别的不用管。") +
+    var statusSub = "现在默写到：" + esc(pos.unitName) + " · 第 " + pos.idxInUnit + " / " + pos.unitCount + " 词 · 题型：" + esc(modeLabel(mode));
+    return pageHead("DICTATION", "听写 · 默写", "设好每天的题量，点「练当天」；全部词库按单元顺序连续出题，练满今天的量就完成，别的不用管。") +
       practiceTodayPanel(pd, practiceChecked) +
       '<div class="panel practice-go">' +
         '<div class="practice-go-row">' +
@@ -895,10 +910,11 @@
         "</div>" +
         planNote +
         (done ? '<p class="hint-line" style="text-align:left">明天的量明天再来练；错题去「错题本」板块单独练。</p>' : "") +
-        '<details class="practice-more">' +
+        '<details class="practice-more"' + (App.practiceMoreOpen ? " open" : "") + ">" +
           "<summary>调整范围 / 题型（可选）</summary>" +
-          '<div class="panel-label" style="margin-top:14px">选择默写单元</div>' + scopePills() +
-          unitStatsHTML(plan.scope) +
+          '<div class="panel-label" style="margin-top:14px">从哪个单元开始默写</div>' + practiceScopePills() +
+          '<p class="hint-line" style="text-align:left">点一个单元 = 从这一单元第 1 个词开始；不点就接着上次的位置往下排。</p>' +
+          practiceOrderOverview() +
           '<div class="panel-label" style="margin-top:14px">选择题型</div>' +
           '<div class="mode-grid" style="margin-bottom:0">' + cards + "</div>" +
           '<div class="memo-limit-note" style="margin-top:14px">' + icon("cards", 16) + "<div><b>错题规则：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排到队尾，写对 2 次才抵消、进度 +1；再错再加 2 次。错题自动进错题本，去「错题本」板块单独练。</div></div>" +
@@ -915,7 +931,7 @@
     st.qs.push({ wordId: q.wordId, mode: q.mode });
   }
   function startPracticeSession(cfg) {
-    // cfg: {mode, count, ids, wrongOnly}
+    // cfg: {mode, count, ids, wrongOnly}（错题本重练 / 旧入口用）
     var ids = cfg.ids || D.getScopeWords(cfg.scope || S.settings.scope).map(function (w) { return w.id; });
     var qs = D.buildPracticeQuestions(ids, cfg.mode, cfg.count || 10);
     if (!qs.length) { toast("这个范围暂时没有适合这种题型的词"); return; }
@@ -924,9 +940,37 @@
       qs: qs.slice(), idx: 0, input: "", checked: null, correct: 0, attempts: 0,
       wrongList: [], wrongOnly: !!cfg.wrongOnly, startTime: Date.now(), hint: false,
       playedIdx: -1, done: false, planTotal: qs.length, doneSet: {}, debt: {},
-      attempted: {}, wrongSeen: {}
+      attempted: {}, wrongSeen: {}, daily: false
     };
     goRoute("#/practice");
+  }
+  // 每日默写（练当天）：和墨墨背词同规则——全部词库按单元顺序排好，从上次默写到的位置连续出题，跨单元自动接着排
+  function startPracticeDaily() {
+    var plan = practiceStartPlan();
+    if (plan.useCnt <= 0) { toast("词库暂时没有可默写的题"); return; }
+    var startIdx = plan.pos.index;
+    var qs = D.buildPracticeDailyQuestions(plan.mode, plan.useCnt, startIdx);
+    if (!qs.length) { toast("词库暂时没有可默写的题"); return; }
+    App.lastPractice = { mode: plan.mode, count: plan.useCnt, daily: true };
+    App.practice = {
+      qs: qs.slice(), idx: 0, input: "", checked: null, correct: 0, attempts: 0,
+      wrongList: [], wrongOnly: false, startTime: Date.now(), hint: false,
+      playedIdx: -1, done: false, planTotal: qs.length, doneSet: {}, debt: {},
+      attempted: {}, wrongSeen: {},
+      daily: true, startIdx: startIdx, offsetOf: {}, maxOffset: -1
+    };
+    qs.forEach(function (q, i) { App.practice.offsetOf[q.wordId] = i; });
+    goRoute("#/practice");
+  }
+  // 一道题欠账清零才算完成 → 把默写进度往前推（跨天接着上次的位置排）
+  function advancePracticePos(st, wordId) {
+    if (!st || !st.daily || !st.offsetOf) return;
+    var off = st.offsetOf[wordId];
+    if (off == null) return;
+    if (off > (st.maxOffset == null ? -1 : st.maxOffset)) {
+      st.maxOffset = off;
+      D.setPracticePosIndex(st.startIdx + off + 1);
+    }
   }
   function startPracticeWrong() {
     var ids = Object.keys(S.wrongVocab);
@@ -940,6 +984,7 @@
     var w = D.byId[q.wordId];
     if (!w) { st.done = true; return renderPracticeSummary(); }
     var meta = MODES[q.mode];
+    var pos = D.posInUnit(w.id);
     var isZhInput = q.mode === "listen-zh";
     var doneCount = Object.keys(st.doneSet || {}).length;
     var pct = pctOf(Math.min(doneCount, st.planTotal), st.planTotal);
@@ -971,7 +1016,7 @@
       "</div>" +
       '<div class="hint-row">' +
         '<button class="link-btn" data-action="show-hint" ' + (st.hint ? "disabled" : "") + ">" + (st.hint ? "已显示提示" : "给点提示") + "</button>" +
-        "<span class=\"hint-mode\">" + meta.label + " · " + esc(w.unitName) + "</span>" +
+        "<span class=\"hint-mode\">" + meta.label + "</span>" +
       "</div>" + hintHTML;
 
     var actions;
@@ -1002,7 +1047,7 @@
     return sessionTop("close-practice", pct, doneCount, st.planTotal, '<button class="icon-btn" data-action="toggle-rate" title="语速">' + (AM.getRate() < 0.88 ? "0.8×" : "1×") + "</button>", "已完成 ") +
       '<div class="quiz-wrap">' +
         '<div class="quiz-card">' +
-          '<div class="quiz-kicker"><span class="chip chip-' + meta.color + '">' + meta.label + '</span><span class="quiz-unit">' + esc(w.unitName) + " · 今日 " + pdNow.done + "/" + pdNow.target + "</span></div>" +
+          '<div class="quiz-kicker"><span class="chip chip-' + meta.color + '">' + meta.label + '</span><span class="quiz-unit">' + esc(pos.unitName) + " · 第 " + pos.idxInUnit + " / " + pos.unitCount + " 词 · 今日 " + pdNow.done + "/" + pdNow.target + "</span></div>" +
           '<div class="quiz-prompt">' + prompt + "</div>" +
           inputArea +
           actions +
@@ -1035,6 +1080,7 @@
           if (!wasAttempted) { st.correct++; firstTry = true; }
           D.recordPractice(firstTry);
         }
+        advancePracticePos(st, w.id);
       } else {
         requeuePractice(st, q);
       }
@@ -1867,6 +1913,12 @@
         S.settings.mode = val; D.save(); return;
       case "set-scope":
         S.settings.scope = val; D.save(); render(); return;
+      case "set-practice-scope": {
+        // 听写页：点单元 = 从这一单元第 1 个词开始，之后按单元顺序自动往下排
+        var pws = D.getScopeWords(val);
+        if (pws.length) { D.jumpPracticePos(pws[0].id); toast("从 " + D.scopeLabel(val) + " 第 1 个词开始，按单元顺序往下排"); }
+        render(); return;
+      }
       case "set-practice-mode":
         S.settings.mode = val; D.save(); render(); return;
       case "set-practice-count":
@@ -1885,18 +1937,14 @@
       case "undo-memo": undoMemo(); return;
       case "memo-again": App.memo = null; startMemo(); return;
 
-      case "start-practice": {
-        var plan0 = practiceStartPlan();
-        if (plan0.useCnt <= 0) { toast("这个单元在当前题型下没有可默写的题，换个单元或题型试试"); return; }
-        startPracticeSession({ mode: plan0.mode, count: plan0.useCnt, scope: plan0.scope });
-        return;
-      }
+      case "start-practice": startPracticeDaily(); return;
       case "practice-check-in": doPracticeCheckIn(); return;
       case "start-practice-wrong": startPracticeWrong(); return;
       case "close-practice": App.practice = null; render(); return;
       case "practice-again":
-        if (App.lastPractice && !App.lastPractice.wrongOnly) startPracticeSession({ mode: App.lastPractice.mode, count: App.lastPractice.count, ids: App.lastPractice.ids });
-        else startPracticeSession({ mode: S.settings.mode || "listen-de", count: S.settings.practiceCount || 10, scope: S.settings.scope || "all" });
+        if (App.lastPractice && App.lastPractice.daily) startPracticeDaily();
+        else if (App.lastPractice && !App.lastPractice.wrongOnly) startPracticeSession({ mode: App.lastPractice.mode, count: App.lastPractice.count, ids: App.lastPractice.ids });
+        else startPracticeDaily();
         return;
       case "show-hint": if (App.practice) { App.practice.hint = true; render(); } return;
       case "check-practice": checkPractice(); return;
@@ -2012,6 +2060,11 @@
     else if (t.id === "gq-input" && App.gQuiz) App.gQuiz.input = t.value;
     else if (t.id === "exam-input" && App.exam) App.exam.answers[App.exam.idx] = t.value;
   });
+  // 「调整范围 / 题型」展开状态记住：选单元 / 切题型触发重渲染后不折叠（toggle 不冒泡，用捕获）
+  app.addEventListener("toggle", function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains("practice-more")) App.practiceMoreOpen = !!t.open;
+  }, true);
   app.addEventListener("change", function (e) {
     var t = e.target;
     if (!t) return;

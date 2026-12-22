@@ -100,29 +100,33 @@ async def main():
         await page.click('[data-action="close-practice"]')
         await page.wait_for_timeout(200)
 
-        print("== 5. 范围不够时：练完提示继续练当天 ==")
+        print("== 5. 跨单元自动接：目标 22、预备三只有 20 词 → 自动接预备四 2 题 = 22 题 ==")
         await page.evaluate("localStorage.clear()")
         await page.reload(wait_until="networkidle")
         await page.evaluate("""() => {
           const S = DEYU.state;
-          S.settings.dailyPractice = 22; S.settings.scope = 'u3'; S.settings.mode = 'listen-de';
+          S.settings.dailyPractice = 22; S.settings.scope = 'u3'; S.settings.mode = 'listen-de'; S.settings.practicePos = null;
           DEYU.save();
         }""")
         await page.reload(wait_until="networkidle")
         await page.wait_for_timeout(250)
         body = await page.locator("body").inner_text()
-        check("今天还差 22 题" in body and "练当天（20 题）" in body, "目标 22、预备三只有 20 词 → 按钮「练当天（20 题）」")
-        check("当前范围只能出 20 题" in body, "提示当前范围只能出 20 题")
+        check("今天还差 22 题" in body and "练当天（22 题）" in body, "目标 22、从预备三开始 → 按钮「练当天（22 题）」（不再被单元上限卡成 20 题）")
+        check("当前范围只能出" not in body, "不再出现「当前范围只能出 X 题」提示")
+        check("现在默写到：预备单元三 · 第 1 / 20 词" in body, "显示「现在默写到：预备单元三 · 第 1 / 20 词」")
         await page.click('.practice-go [data-action="start-practice"]')
         await page.wait_for_timeout(250)
+        qs = await page.evaluate("App.practice.qs.map(q => q.wordId)")
+        check(len(qs) == 22 and qs[0] == "u3-01" and qs[19] == "u3-20" and qs[20] == "u4-01" and qs[21] == "u4-02", "22 题 = 预备三 20 + 预备四 2 自动接着排")
         ok = await answer_all_correct(page, 80)
-        check(ok, "20 题答完")
+        check(ok, "22 题答完")
         rtxt = await page.locator(".result-wrap").inner_text()
-        check("继续练当天（还差 2 题）" in rtxt, "结算页出现「继续练当天（还差 2 题）」")
-        await page.click('.result-wrap [data-action="close-practice"]')
+        check("今日默写 22 / 22 题" in rtxt and "继续练当天" not in rtxt, "22 题一次练满，不需要手动换范围")
+        await page.reload(wait_until="networkidle")
         await page.wait_for_timeout(250)
         body = await page.locator("body").inner_text()
-        check("继续练当天（还剩 2 题）" in body, "回到听写页：按钮变「继续练当天（还剩 2 题）」")
+        check("今日已练完 22 / 22 题，收工！" in body, "回到听写页显示今日已练完")
+        check("现在默写到：预备单元四 · 第 3 / 48 词" in body, "默写进度推进到预备四第 3 词")
 
         check(len(errs) == 0, "控制台无报错 " + str(errs[:3]))
         await b.close()

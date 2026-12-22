@@ -177,6 +177,7 @@
         examType: "mixed",
         scope: "all",
         mode: "listen-de",
+        practicePos: null,
         rate: 0.9
       }
     };
@@ -833,6 +834,58 @@
     });
     // 词库已清理：全部内容都能听写、默写、看中文写德语
     return { total: total, words: words, sentences: sentences, usable: total };
+  };
+  /* ---------- 听写 / 默写顺序进度（和墨墨背词同规则：按单元顺序往下排） ---------- */
+  // 下次默写从词库第几个词开始（词库顺序 = 预备一 → 预备六，单元内按词表顺序）
+  NS.practicePosIndex = function () {
+    var st = NS.state.settings || {};
+    if (st.practicePos) {
+      for (var i = 0; i < NS.words.length; i++) {
+        if (NS.words[i].id === st.practicePos) return i;
+      }
+    }
+    // 还没记录过位置：从旧范围设置的开头开始（全部单元 = 预备一第 1 词）
+    if (st.scope && st.scope !== "all") {
+      var ws = NS.getScopeWords(st.scope);
+      if (ws.length) {
+        for (var j = 0; j < NS.words.length; j++) if (NS.words[j].id === ws[0].id) return j;
+      }
+    }
+    return 0;
+  };
+  // 现在默写到哪了：单元 / 单元内第几词 / 全部第几词
+  NS.practicePosInfo = function () {
+    var idx = NS.practicePosIndex();
+    var w = NS.words[idx];
+    var pos = NS.posInUnit(w.id);
+    return { index: idx, id: w.id, word: w, unit: pos.unit, unitName: pos.unitName, idxInUnit: pos.idxInUnit, unitCount: pos.unitCount, total: NS.words.length };
+  };
+  // 记下下次从第几个词接着默写（超出末尾自动回到开头，一直循环）
+  NS.setPracticePosIndex = function (idx) {
+    var n = NS.words.length;
+    if (!n) return;
+    idx = ((Math.round(idx) % n) + n) % n;
+    NS.state.settings.practicePos = NS.words[idx].id;
+    NS.save();
+  };
+  // 跳到某个词（选「从哪个单元开始」时用）
+  NS.jumpPracticePos = function (wordId) {
+    if (!NS.byId[wordId]) return;
+    NS.state.settings.practicePos = wordId;
+    NS.save();
+  };
+  // 每日默写出题：从 startIdx 开始按词库单元顺序连续取 count 个词（跨单元自动接着排，排完一圈从头接）
+  NS.buildPracticeDailyQuestions = function (mode, count, startIdx) {
+    var n = NS.words.length;
+    if (!n) return [];
+    startIdx = ((Number(startIdx) || 0) % n + n) % n;
+    count = Math.max(0, Math.min(Number(count) || 0, n));
+    var out = [];
+    for (var k = 0; k < count; k++) {
+      var w = NS.words[(startIdx + k) % n];
+      out.push({ wordId: w.id, mode: mode === "mixed" ? NS.pickModeForWord(w, "mixed") : mode });
+    }
+    return out;
   };
   NS.recordPractice = function (correct) {
     var k = NS.todayKey();

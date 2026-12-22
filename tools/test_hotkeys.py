@@ -14,6 +14,8 @@ async def main():
         await page.goto(BASE + "practice", wait_until="networkidle")
         await page.evaluate("localStorage.clear()")
         await page.reload(wait_until="networkidle")
+        await page.click(".practice-more summary")
+        await page.wait_for_timeout(150)
         await page.click('[data-action="set-practice-mode"][data-val="zh-de"]')
         await page.click('[data-action="start-practice"]'); await page.wait_for_timeout(400)
         inp = page.locator("#practice-input")
