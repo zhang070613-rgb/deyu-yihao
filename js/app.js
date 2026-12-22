@@ -882,24 +882,22 @@
   }
 
   /* ---------------- 听写练习 ---------------- */
-  function practiceTodayPanel(pd, practiceChecked) {
+  // 今日默写进度 hero（对齐墨墨背词的总进度卡风格）
+  function practiceHeroCard(pd, mode, pos) {
     var target = pd.target;
     var pct = target > 0 ? pctOf(Math.min(pd.done, target), target) : (pd.done > 0 ? 100 : 0);
-    var checkinHTML = "";
-    if (pd.doneFlag) {
-      checkinHTML = practiceChecked
-        ? '<div class="checkin-card done"><div class="checkin-ic">' + icon("check", 26) + '</div><div class="checkin-copy"><b>今日默写已打卡</b><span>打卡日历里已点亮 · 每天凌晨 4 点刷新学习日</span></div><a class="btn btn-secondary btn-lg" href="#/calendar">查看打卡日历</a></div>'
-        : '<div class="checkin-card"><div class="checkin-ic">' + icon("check", 26) + '</div><div class="checkin-copy"><b>今天的默写题量完成了！</b><span>点一下打卡，响一声“叮”，然后自动跳到打卡日历</span></div><button class="btn btn-checkin btn-lg" data-action="practice-check-in">' + icon("spark", 18) + " 打卡（叮～）</button></div>";
-    }
-    return '<div class="panel practice-today">' +
-      '<div class="panel-label">今日默写进度（听写 / 默写）</div>' +
-      '<div class="practice-today-row"><b>' + pd.done + '</b><span>/ ' + target + ' 题</span>' +
-        (pd.done ? '<span class="pt-acc">正确率 ' + Math.round(pd.correct / Math.max(1, pd.done) * 100) + "%</span>" : "") +
-        (target > 0 && pd.done >= target ? '<span class="chip chip-green">今日已完成</span>' : (target > 0 ? '<span class="chip chip-blue">还差 ' + (target - pd.done) + " 题</span>" : "")) +
-      "</div>" +
-      bar(pct, "bar-green") +
-      '<div class="setting-row"><label>每日默写题量（可自己输入）</label><span class="num-field"><input type="number" class="num-input" data-setting="dailyPractice" min="0" max="500" step="1" inputmode="numeric" value="' + target + '"><span>题 / 天</span></span></div>' +
-      checkinHTML +
+    var acc = pd.done ? Math.round(pd.correct / Math.max(1, pd.done) * 100) : 0;
+    var whereHTML = "现在默写到：<b>" + esc(pos.unitName) + " · 第 " + pos.idxInUnit + " / " + pos.unitCount + " 词</b>";
+    return '<div class="memo-hero-card">' +
+        '<div class="memo-hero-row">' +
+          "<div>" +
+            '<div class="memo-hero-label">今日默写进度（听写 / 默写）</div>' +
+            '<div class="memo-hero-num"><b>' + pd.done + '</b><span>/ ' + target + " 题</span></div>" +
+          "</div>" +
+          '<div class="memo-hero-pct">' + pct + "%</div>" +
+        "</div>" +
+        bar(pct, "bar-green bar-bold") +
+        '<div class="memo-hero-where">' + icon("headphones", 15) + "<span>" + whereHTML + " · 题型：" + esc(modeLabel(mode)) + (pd.done ? " · 正确率 " + acc + "%" : "") + "</span></div>" +
       "</div>";
   }
   // 题量总览：全部词库按单元顺序排好，高亮当前默写到的单元
@@ -958,23 +956,55 @@
     var statusText = done
       ? "今日已练完 " + pd.done + " / " + pd.target + " 题，收工！"
       : (pd.target > 0 ? "今天还差 " + pd.remaining + " 题" : "还没设每日题量：先在下面设个题量");
-    var statusSub = "现在默写到：" + esc(pos.unitName) + " · 第 " + pos.idxInUnit + " / " + pos.unitCount + " 词 · 题型：" + esc(modeLabel(mode));
-    return pageHead("DICTATION", "听写 · 默写", "设好每天的题量，点「练当天」；全部词库按单元顺序连续出题，练满今天的量就完成，别的不用管。") +
-      practiceTodayPanel(pd, practiceChecked) +
-      '<div class="panel practice-go">' +
-        '<div class="practice-go-row">' +
-          '<div class="practice-go-info"><b>' + statusText + "</b><span>" + statusSub + "</span></div>" +
-          '<div class="practice-go-cta">' + startBtn + "</div>" +
+    var statusSub = "从「现在默写到」的位置按单元顺序连续出题" + (pd.done ? " · 正确率 " + Math.round(pd.correct / Math.max(1, pd.done) * 100) + "%" : "");
+    var checkinHTML = "";
+    if (pd.doneFlag) {
+      checkinHTML = practiceChecked
+        ? '<div class="checkin-card done"><div class="checkin-ic">' + icon("check", 26) + '</div><div class="checkin-copy"><b>今日默写已打卡</b><span>打卡日历里已点亮 · 每天凌晨 4 点刷新学习日</span></div><a class="btn btn-secondary btn-lg" href="#/calendar">查看打卡日历</a></div>'
+        : '<div class="checkin-card"><div class="checkin-ic">' + icon("check", 26) + '</div><div class="checkin-copy"><b>今天的默写题量完成了！</b><span>点一下打卡，响一声“叮”，然后自动跳到打卡日历</span></div><button class="btn btn-checkin btn-lg" data-action="practice-check-in">' + icon("spark", 18) + " 打卡（叮～）</button></div>";
+    }
+    // 右侧单元列表：和墨墨背词一样，想单独练哪一课就点哪一课（单独练不计入今日题量和总进度）
+    var unitCards = D.units.map(function (u) {
+      var ws = D.getScopeWords("u" + u.unit);
+      var cur = pos.unit === u.unit;
+      return '<button type="button" class="mu-card' + (cur ? " cur" : "") + '" data-action="start-unit-practice" data-val="' + u.unit + '">' +
+          '<span class="mu-badge" style="background:' + unitColors(u.unit) + '">0' + u.unit + "</span>" +
+          '<span class="mu-body">' +
+            '<span class="mu-top"><b>' + esc(u.name.replace("预备单元", "预备")) + '</b><span class="mu-num">' + ws.length + " 题</span></span>" +
+            '<span class="mu-sub">' + esc(u.de || "") + (cur ? " · 顺序默写正在这里" : " · 单独练这一课") + "</span>" +
+          "</span>" +
+          '<span class="mu-go">单独练</span>' +
+        "</button>";
+    }).join("");
+    return pageHead("DICTATION", "听写 · 默写", "设好每天的题量，点「练当天」按单元顺序连续出题；想单独练哪一课，点右边单元列表（单独练不计入进度）。") +
+      '<div class="memo-layout">' +
+        '<div class="memo-main">' +
+          practiceHeroCard(pd, mode, pos) +
+          '<div class="panel memo-goal-card practice-go">' +
+            '<div class="memo-goal-head">' +
+              '<div class="panel-label" style="margin:0">每日默写题量（可自己输入）</div>' +
+              '<span class="num-field"><input type="number" class="num-input" data-setting="dailyPractice" min="0" max="500" step="1" inputmode="numeric" value="' + pd.target + '"><span>题 / 天</span></span>' +
+            "</div>" +
+            '<div class="practice-go-row">' +
+              '<div class="practice-go-info"><b>' + statusText + "</b><span>" + statusSub + "</span></div>" +
+              '<div class="practice-go-cta">' + startBtn + "</div>" +
+            "</div>" +
+            planNote +
+            (done ? '<p class="hint-line" style="text-align:left;margin-top:10px">明天的量明天再来练；想多练可以在右边单独练任意单元（不计入今日题量和总进度）。</p>' : "") +
+            checkinHTML +
+          "</div>" +
+          '<details class="practice-more panel"' + (App.practiceMoreOpen ? " open" : "") + ">" +
+            "<summary>调整题型 / 看默写顺序（可选）</summary>" +
+            practiceOrderOverview() +
+            '<div class="panel-label" style="margin-top:14px">选择题型</div>' +
+            '<div class="mode-grid" style="margin-bottom:0">' + cards + "</div>" +
+            '<div class="memo-limit-note" style="margin-top:16px">' + icon("cards", 16) + "<div><b>错题规则：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排在<b>本单元</b>最后一题后面再练，写对 2 次才抵消、进度 +1；再错再加 2 次。想收进错题本就在卡片上点 ⭐（不会自动收）。</div></div>" +
+          "</details>" +
         "</div>" +
-        planNote +
-        (done ? '<p class="hint-line" style="text-align:left">明天的量明天再来练；错题去「错题本」板块单独练。</p>' : "") +
-        '<details class="practice-more"' + (App.practiceMoreOpen ? " open" : "") + ">" +
-          "<summary>调整题型 / 看默写顺序（可选）</summary>" +
-          practiceOrderOverview() +
-          '<div class="panel-label" style="margin-top:14px">选择题型</div>' +
-          '<div class="mode-grid" style="margin-bottom:0">' + cards + "</div>" +
-          '<div class="memo-limit-note" style="margin-top:16px">' + icon("cards", 16) + "<div><b>错题规则：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排在<b>本单元</b>最后一题后面再练，写对 2 次才抵消、进度 +1；再错再加 2 次。想收进错题本就在卡片上点 ⭐（不会自动收）。</div></div>" +
-        "</details>" +
+        '<aside class="memo-side">' +
+          '<div class="memo-side-head"><b>单元 · 单独练</b><span>想单独练哪一课就点哪一课 · 不计入今日题量和总进度</span></div>' +
+          '<div class="mu-list">' + unitCards + "</div>" +
+        "</aside>" +
       "</div>" +
       '<div class="info-strip">' + icon("keyboard", 18) + "<div><b>判分规则：</b>大小写、标点、<b>词与词之间的空格</b>都不敏感（<b>derMann = der Mann</b>）；但把空格插进单词中间（如 <b>Gu ten</b>）会判错并提示。ä/ö/ü/ß 可写 ae/oe/ue/ss，或按 Alt+A/O/U/S；复数两点 <b>-̈</b> 按 Alt+2。</div></div>";
   }
@@ -1025,6 +1055,24 @@
       daily: true, startIdx: startIdx, offsetOf: {}, maxOffset: -1
     };
     qs.forEach(function (q, i) { App.practice.offsetOf[q.wordId] = i; });
+    goRoute("#/practice");
+  }
+  // 单元单独练：跟墨墨背词的单元列表一样，只练这一个单元；不计入今日默写题量，也不推进「现在默写到」的总进度
+  function startUnitPractice(unitNo) {
+    unitNo = Number(unitNo);
+    var ws = D.getScopeWords("u" + unitNo);
+    if (!ws.length) { toast("这个单元没有可默写的词"); return; }
+    var mode = S.settings.mode || "listen-de";
+    var qs = ws.map(function (w) {
+      return { wordId: w.id, mode: mode === "mixed" ? D.pickModeForWord(w, "mixed") : mode };
+    });
+    App.lastPractice = { unit: unitNo, mode: mode };
+    App.practice = {
+      qs: qs, idx: 0, input: "", checked: null, correct: 0, attempts: 0,
+      wrongList: [], wrongOnly: false, startTime: Date.now(), hint: false,
+      playedIdx: -1, done: false, planTotal: qs.length, doneSet: {}, debt: {},
+      attempted: {}, wrongSeen: {}, daily: false, unitPractice: unitNo
+    };
     goRoute("#/practice");
   }
   // 一道题欠账清零才算完成 → 把默写进度往前推（跨天接着上次的位置排）
@@ -1109,10 +1157,13 @@
         '<div class="quiz-actions"><button class="btn btn-primary btn-lg btn-block" data-action="next-practice">' + (st.idx + 1 >= st.qs.length ? "查看结果" : "下一题") + " " + icon("arrow", 18) + "</button></div>";
     }
     var pdNow = D.practiceToday();
+    var kickerInfo = esc(pos.unitName) + " · 第 " + pos.idxInUnit + " / " + pos.unitCount + " 词" + (st.unitPractice ? " · 单独练" : " · 今日 " + pdNow.done + "/" + pdNow.target);
     return sessionTop("close-practice", pct, doneCount, st.planTotal, '<button class="icon-btn" data-action="toggle-rate" title="语速">' + (AM.getRate() < 0.88 ? "0.8×" : "1×") + "</button>", "已完成 ") +
       '<div class="quiz-wrap">' +
         '<div class="quiz-card">' +
-          '<div class="quiz-kicker"><span class="chip chip-' + meta.color + '">' + meta.label + '</span><span class="quiz-unit">' + esc(pos.unitName) + " · 第 " + pos.idxInUnit + " / " + pos.unitCount + " 词 · 今日 " + pdNow.done + "/" + pdNow.target + "</span>" + starBtnHTML("practice", w.id, "star-inline") + "</div>" +
+          '<div class="quiz-kicker"><span class="chip chip-' + meta.color + '">' + meta.label + "</span>" +
+            (st.unitPractice ? '<span class="chip chip-blue">单独练 · 不计入进度</span>' : "") +
+            '<span class="quiz-unit">' + kickerInfo + "</span>" + starBtnHTML("practice", w.id, "star-inline") + "</div>" +
           '<div class="quiz-prompt">' + prompt + "</div>" +
           inputArea +
           actions +
@@ -1144,7 +1195,8 @@
         if (!st.doneSet[key]) {
           st.doneSet[key] = true;
           if (!wasAttempted) { st.correct++; firstTry = true; }
-          D.recordPractice(firstTry);
+          // 单元单独练不计入今日默写题量
+          if (!st.unitPractice) D.recordPractice(firstTry);
         }
         advancePracticePos(st, w.id);
       } else {
@@ -1194,6 +1246,22 @@
         (it.skipped ? '<span class="review-your">跳过</span>' : (it.your ? '<span class="review-your">你写：' + esc(it.your) + "</span>" : "")) + "</div></div>";
     }).join("");
     var canWrong = st.wrongList.length > 0;
+    // 单元单独练：单独结算，不计入今日默写题量 / 总进度
+    if (st.unitPractice) {
+      var uName = D.scopeLabel("u" + st.unitPractice);
+      return '<div class="result-wrap">' +
+        '<div class="result-badge ' + (acc >= 80 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
+        "<h2>单独练习完成</h2>" +
+        '<div class="result-score-line"><b>' + st.correct + "</b><span>/ " + total + " 题一次答对</span></div>" +
+        '<div class="result-meta">' + esc(uName) + " · 一次答对率 " + acc + "% · 共作答 " + (st.attempts || total) + " 次 · 用时 " + D.fmtTime(sec) + "</div>" +
+        (canWrong ? '<div class="review-list"><div class="review-title">这次错的（' + st.wrongList.length + "）</div>" + wrongItems + "</div>" : '<p class="result-note">全对，太强了！</p>') +
+        '<div class="memo-limit-note" style="text-align:left">' + icon("cards", 16) + "<div><b>单独练习不计入</b>今日默写题量和「现在默写到」的总进度；想收进错题本就在卡片上点 ⭐。</div></div>" +
+        '<div class="result-actions">' +
+          '<button class="btn btn-primary btn-lg" data-action="start-unit-practice" data-val="' + st.unitPractice + '">再练一遍本单元</button>' +
+          '<button class="btn btn-secondary btn-lg" data-action="close-practice">回到听写页</button>' +
+          '<button class="btn btn-ghost btn-lg" data-action="exit-home">回首页</button>' +
+        "</div></div>";
+    }
     var pd = D.practiceToday();
     var pChecked = D.isPracticeChecked();
     var todayCard = "";
@@ -2078,6 +2146,7 @@
       case "memo-again": App.memo = null; startMemo(); return;
 
       case "start-practice": startPracticeDaily(); return;
+      case "start-unit-practice": startUnitPractice(Number(val)); return;
       case "practice-check-in": doPracticeCheckIn(); return;
       case "start-practice-wrong": startPracticeWrong(); return;
       case "close-practice": App.practice = null; render(); return;

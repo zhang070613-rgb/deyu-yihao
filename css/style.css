@@ -993,3 +993,12 @@ a { color: var(--blue); }
 }
 .review-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .review-top .star-btn.star-inline { width: 32px; height: 32px; }
+
+/* ---------- 听写页 v2：墨墨同款两栏 + 单元单独练 ---------- */
+.practice-more.panel { margin-top: 0; border-top: 0; padding: 22px 24px; }
+.practice-more.panel summary { font-size: 14px; }
+@media (max-width: 560px) {
+  .practice-more.panel { padding: 18px 16px; }
+}
+.practice-go .practice-go-row { flex-direction: column; align-items: stretch; gap: 12px; }
+.practice-go .practice-go-cta { flex: 1 1 100%; min-width: 0; }
