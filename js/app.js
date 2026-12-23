@@ -21,7 +21,12 @@
     toastTimer: null,
     calSelected: null,
     currentDay: null,
-    practiceMoreOpen: false
+    practiceMoreOpen: false,
+    auth: null,
+    authForm: null,
+    syncing: false,
+    syncConflict: null,
+    syncState: { status: "off", lastSyncAt: 0, error: "", dirty: false }
   };
 
   /* ---------------- 图标 ---------------- */
@@ -52,6 +57,7 @@
     grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
     spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
     star: '<path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.5l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
   };
   function icon(name, size) {
@@ -114,7 +120,7 @@
           return '<a class="topnav-link ' + (active === l.k ? "on" : "") + '" href="' + l.to + '">' + l.label + "</a>";
         }).join("") +
       "</nav>" +
-      '<div class="topbar-right"><a class="streak-chip" href="#/stats" title="连续学习天数">' + icon("flame", 16) + "<b>" + stats.streak + "</b></a></div>" +
+      '<div class="topbar-right">' + accountChip() + '<a class="streak-chip" href="#/stats" title="连续学习天数">' + icon("flame", 16) + "<b>" + stats.streak + "</b></a></div>" +
       "</div></header>";
   }
   function bottomnav(route) {
@@ -252,6 +258,342 @@
     render();
   }
 
+  /* ---------------- 账号登录 & 云端进度同步 ---------------- */
+  // 后端：Oracle 东京 VPS（https://168.110.62.13:5443，Let's Encrypt IP 证书）；本机测试走 127.0.0.1:8787
+  var API_BASE = (location.hostname === "127.0.0.1" || location.hostname === "localhost")
+    ? "http://127.0.0.1:8787"
+    : "https://168.110.62.13:5443";
+  var AUTH_KEY = "deyu1_auth_v1";
+  var SYNC_KEY = "deyu1_sync_v1";
+  function loadLS(key) { try { var r = localStorage.getItem(key); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+  function saveLS(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  function delLS(key) { try { localStorage.removeItem(key); } catch (e) {} }
+  App.auth = loadLS(AUTH_KEY) || null;
+  var syncMeta = loadLS(SYNC_KEY) || { version: 0, lastSyncAt: 0, localChanged: false, email: "" };
+  if (typeof syncMeta.version !== "number") syncMeta.version = 0;
+  App.syncState = { status: App.auth ? "idle" : "off", lastSyncAt: syncMeta.lastSyncAt || 0, error: "", dirty: !!syncMeta.localChanged };
+  var pushTimer = null;
+  var adoptGuard = false; // 应用云端进度时不要反过来触发上传
+
+  function apiCall(method, path, body, token) {
+    var opt = { method: method, headers: {} };
+    if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+    if (token) opt.headers["Authorization"] = "Bearer " + token;
+    return fetch(API_BASE + path, opt).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        return { status: res.status, data: data || {} };
+      });
+    });
+  }
+  function fmtAgo(ts) {
+    if (!ts) return "";
+    var diff = Date.now() - ts;
+    if (diff < 60 * 1000) return "刚刚";
+    if (diff < 3600 * 1000) return Math.floor(diff / 60000) + " 分钟前";
+    if (diff < 86400 * 1000) return Math.floor(diff / 3600000) + " 小时前";
+    var d = new Date(ts);
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+  }
+  function syncStatusHTML() {
+    var st = App.syncState;
+    var txt = {
+      ok: "☁️ 已同步", syncing: "☁️ 同步中…", offline: "📴 离线（稍后自动重试）",
+      error: "⚠️ " + (st.error || "同步失败"), conflict: "⚠️ 云端有更新，待你选择", idle: "☁️ 等待同步", off: ""
+    }[st.status] || "";
+    var when = (st.status === "ok" && st.lastSyncAt) ? " · " + fmtAgo(st.lastSyncAt) : "";
+    return '<span class="sync-text sync-' + st.status + '">' + esc(txt) + when + "</span>";
+  }
+  function patchSyncUI() {
+    var el = document.getElementById("sync-status");
+    if (el) el.innerHTML = syncStatusHTML();
+    var dot = document.getElementById("account-sync-dot");
+    if (dot) dot.className = "sync-dot sync-" + App.syncState.status;
+  }
+  function avatarHTML(size) {
+    var p = S.profile || {};
+    var label = String(p.name || p.nickname || (App.auth && App.auth.email) || "我").trim() || "我";
+    if (p.avatar) return '<span class="avatar" style="width:' + size + "px;height:" + size + 'px"><img src="' + esc(p.avatar) + '" alt="头像"></span>';
+    return '<span class="avatar avatar-fallback" style="width:' + size + "px;height:" + size + "px;font-size:" + Math.max(11, Math.round(size * 0.42)) + 'px">' + esc(label.charAt(0).toUpperCase()) + "</span>";
+  }
+  function accountChip() {
+    if (!App.auth) {
+      return '<a class="account-chip login-chip" href="#/account" title="登录 / 注册">' + icon("user", 16) + "<span>登录</span></a>";
+    }
+    var p = S.profile || {};
+    var disp = String(p.nickname || p.name || App.auth.email.split("@")[0]);
+    return '<a class="account-chip" id="account-chip" href="#/account" title="' + esc(App.auth.email) + '">' +
+      avatarHTML(26) + '<span class="account-chip-name">' + esc(disp) + "</span>" +
+      '<span class="sync-dot sync-' + App.syncState.status + '" id="account-sync-dot" title="' + esc((App.syncState.status === "ok" ? "已同步" : (App.syncState.status === "syncing" ? "同步中" : (App.syncState.status === "offline" ? "离线" : "")))) + '"></span></a>';
+  }
+  // 本机进度是不是"空的"（新设备默认状态）——登录时用来决定直接采用云端进度
+  function isLocalStatePristine() {
+    var st = D.state || {};
+    if (Object.keys(st.vocab || {}).length) return false;
+    if (Object.keys(st.practiceDaily || {}).length) return false;
+    if (Object.keys(st.starMemo || {}).length || Object.keys(st.starPractice || {}).length || Object.keys(st.starGrammar || {}).length || Object.keys(st.starExam || {}).length) return false;
+    if (Object.keys(st.grammar || {}).length || Object.keys(st.grammarQ || {}).length) return false;
+    if (Object.keys(st.checkins || {}).length || Object.keys(st.exams || {}).length) return false;
+    if (Object.keys(st.mainDaily || {}).length || Object.keys(st.dayDone || {}).length) return false;
+    if (st.settings && st.settings.practicePos) return false;
+    var pr = st.profile || {};
+    if (pr.name || pr.nickname || pr.avatar) return false;
+    return true;
+  }
+  function setSyncMeta(patch) {
+    Object.keys(patch).forEach(function (k) { syncMeta[k] = patch[k]; });
+    saveLS(SYNC_KEY, syncMeta);
+  }
+  function applyRemoteState(stateObj, version) {
+    clearTimeout(pushTimer);
+    adoptGuard = true;
+    try {
+      D.state = D.normalizeState(stateObj);
+      S = D.state;
+      D.save(); // adoptGuard 下不会触发上传
+    } finally { adoptGuard = false; }
+    setSyncMeta({ version: version, lastSyncAt: Date.now(), localChanged: false, email: App.auth ? App.auth.email : syncMeta.email });
+    App.syncState.status = "ok"; App.syncState.lastSyncAt = syncMeta.lastSyncAt; App.syncState.dirty = false; App.syncState.error = "";
+    App.memo = null; App.practice = null; App.exam = null; App.gQuiz = null; clearExamTimer();
+    AM.setRate(Number(S.settings.rate) || 0.9);
+    render();
+  }
+  function pushState() {
+    if (!App.auth || App.syncing || adoptGuard) return;
+    App.syncing = true;
+    App.syncState.status = "syncing"; patchSyncUI();
+    var snapshot = JSON.stringify(D.state);
+    var sentVersion = syncMeta.version || 0;
+    apiCall("PUT", "/api/state", { state: D.state, baseVersion: sentVersion }, App.auth.token).then(function (r) {
+      App.syncing = false;
+      if (r.status === 200) {
+        setSyncMeta({ version: r.data.version, lastSyncAt: r.data.updated_at || Date.now(), localChanged: false, email: App.auth.email });
+        App.syncState.status = "ok"; App.syncState.lastSyncAt = syncMeta.lastSyncAt; App.syncState.dirty = false; App.syncState.error = "";
+        patchSyncUI();
+        if (JSON.stringify(D.state) !== snapshot) schedulePush(); // 上传期间又有新改动 → 再传一次
+      } else if (r.status === 409) {
+        App.syncState.status = "conflict"; patchSyncUI();
+        openSyncConflict(r.data.state, r.data.version, "push");
+      } else if (r.status === 401) {
+        App.syncState.status = "error"; App.syncState.error = "登录已过期，请重新登录"; patchSyncUI();
+      } else {
+        App.syncState.status = "error"; App.syncState.error = r.data.message || "同步失败"; App.syncState.dirty = true; patchSyncUI();
+      }
+    }).catch(function () {
+      App.syncing = false;
+      App.syncState.status = "offline"; App.syncState.dirty = true; patchSyncUI();
+    });
+  }
+  function schedulePush() {
+    if (!App.auth || adoptGuard) return;
+    App.syncState.dirty = true;
+    setSyncMeta({ localChanged: true });
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () { pushState(); }, 1200);
+  }
+  function pullState(opts) {
+    opts = opts || {};
+    if (!App.auth) return;
+    App.syncState.status = "syncing"; patchSyncUI();
+    apiCall("GET", "/api/state", undefined, App.auth.token).then(function (r) {
+      if (r.status === 401) {
+        App.auth = null; delLS(AUTH_KEY);
+        App.syncState.status = "off"; patchSyncUI();
+        if (getRoute().name === "account") render();
+        return;
+      }
+      if (r.status !== 200) { App.syncState.status = "error"; App.syncState.error = r.data.message || "同步失败"; patchSyncUI(); return; }
+      var remote = r.data || {};
+      if (remote.state == null) {
+        // 云端还没有进度 → 把本机这份传上去
+        setSyncMeta({ version: 0 });
+        pushState();
+        return;
+      }
+      if (opts.firstLogin) {
+        if (isLocalStatePristine()) { applyRemoteState(remote.state, remote.version); toast("已拉取云端进度"); }
+        else { App.syncState.status = "conflict"; patchSyncUI(); openSyncConflict(remote.state, remote.version, "pull"); }
+        return;
+      }
+      if (remote.version === syncMeta.version) {
+        App.syncState.status = "ok"; App.syncState.lastSyncAt = remote.updated_at || Date.now(); App.syncState.error = ""; patchSyncUI();
+        if (syncMeta.localChanged) pushState();
+        return;
+      }
+      if (remote.version > syncMeta.version) {
+        if (!syncMeta.localChanged) applyRemoteState(remote.state, remote.version);
+        else { App.syncState.status = "conflict"; patchSyncUI(); openSyncConflict(remote.state, remote.version, "pull"); }
+        return;
+      }
+      pushState(); // 本机版本反而更新（少见情况）→ 上传
+    }).catch(function () {
+      App.syncState.status = "offline"; patchSyncUI();
+    });
+  }
+  function openSyncConflict(serverState, serverVersion, source) {
+    App.syncConflict = { state: serverState, version: serverVersion, source: source };
+    modalRoot.innerHTML =
+      '<div class="modal-mask" id="modal-mask"><div class="modal" role="dialog" aria-modal="true">' +
+        '<h3 class="modal-title">云端和本机进度不一致</h3>' +
+        '<p class="modal-text">云端已有一份进度（v' + serverVersion + "），本机也有自己的进度。要保留哪一份？</p>" +
+        '<div class="modal-actions modal-actions-col">' +
+          '<button class="btn btn-primary btn-lg btn-block" data-action="sync-use-cloud">用云端进度（覆盖本机）</button>' +
+          '<button class="btn btn-secondary btn-lg btn-block" data-action="sync-use-local">用本机进度（覆盖云端）</button>' +
+        "</div></div></div>";
+  }
+  function submitAuthForm() {
+    var af = App.authForm || (App.authForm = { mode: "login", email: "", error: "", busy: false });
+    var email = ((document.getElementById("auth-email") || {}).value || "").trim().toLowerCase();
+    var password = (document.getElementById("auth-password") || {}).value || "";
+    af.email = email; af.error = "";
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { af.error = "请填写正确的邮箱"; render(); return; }
+    if (password.length < 6) { af.error = "密码至少 6 位"; render(); return; }
+    if (af.busy) return;
+    af.busy = true;
+    var isReg = af.mode === "register";
+    var payload = isReg ? { email: email, password: password, state: D.state } : { email: email, password: password };
+    render();
+    apiCall("POST", isReg ? "/api/register" : "/api/login", payload).then(function (r) {
+      af.busy = false;
+      if (r.status !== 200) { af.error = r.data.message || "操作失败，请稍后再试"; render(); return; }
+      App.auth = { token: r.data.token, email: r.data.user.email, userId: r.data.user.id };
+      saveLS(AUTH_KEY, App.auth);
+      App.authForm = null;
+      App.syncState.error = "";
+      if (isReg) {
+        setSyncMeta({ version: 1, lastSyncAt: Date.now(), localChanged: false, email: App.auth.email });
+        App.syncState.status = "ok"; App.syncState.lastSyncAt = syncMeta.lastSyncAt; App.syncState.dirty = false;
+        toast("注册成功，进度已上传并开始同步");
+        render();
+      } else {
+        var sameAcct = syncMeta.email === App.auth.email && !syncMeta.localChanged;
+        App.syncState.status = "syncing";
+        toast("登录成功，正在同步进度…");
+        render();
+        pullState({ firstLogin: !sameAcct });
+      }
+    }).catch(function () {
+      af.busy = false;
+      af.error = "连不上同步服务器，请检查网络后重试";
+      render();
+    });
+  }
+  function doLogout() {
+    showConfirm({
+      title: "退出登录？",
+      text: "退出后本机进度还在；以后用同一个邮箱登录会继续同步。",
+      ok: "退出登录",
+      onOk: function () {
+        var t = App.auth && App.auth.token;
+        if (t) { try { apiCall("POST", "/api/logout", undefined, t).catch(function () {}); } catch (e) {} }
+        clearTimeout(pushTimer);
+        App.auth = null; delLS(AUTH_KEY);
+        setSyncMeta({ version: 0, lastSyncAt: 0, localChanged: false });
+        App.syncState.status = "off"; App.syncState.dirty = false; App.syncState.error = "";
+        App.syncConflict = null;
+        toast("已退出登录");
+        render();
+      }
+    });
+  }
+  function saveProfileForm() {
+    var name = ((document.getElementById("profile-name") || {}).value || "").trim().slice(0, 24);
+    var nickname = ((document.getElementById("profile-nickname") || {}).value || "").trim().slice(0, 24);
+    if (!S.profile) S.profile = { name: "", nickname: "", avatar: "" };
+    S.profile.name = name;
+    S.profile.nickname = nickname;
+    D.save();
+    toast("资料已保存" + (App.auth ? "，正在同步" : ""));
+    render();
+  }
+  function handleAvatarFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast("请选择图片文件"); return; }
+    if (file.size > 8 * 1024 * 1024) { toast("图片太大了，请选 8MB 以内的"); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var size = 192;
+        var c = document.createElement("canvas"); c.width = size; c.height = size;
+        var ctx = c.getContext("2d");
+        var s = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+        var dataUrl;
+        try { dataUrl = c.toDataURL("image/jpeg", 0.85); } catch (e) { toast("图片处理失败"); return; }
+        if (!S.profile) S.profile = { name: "", nickname: "", avatar: "" };
+        S.profile.avatar = dataUrl;
+        D.save();
+        toast("头像已更新" + (App.auth ? "，正在同步" : ""));
+        render();
+      };
+      img.onerror = function () { toast("图片读取失败"); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function renderAuthPage() {
+    var af = App.authForm || (App.authForm = { mode: "login", email: "", error: "", busy: false });
+    var isReg = af.mode === "register";
+    return pageHead("ACCOUNT", "登录 / 注册", "用邮箱登录后，学习进度会自动同步到所有设备（电脑 ⇄ 手机）。") +
+      '<div class="account-layout">' +
+        '<div class="panel auth-card">' +
+          '<div class="seg auth-seg">' +
+            '<button class="seg-btn ' + (!isReg ? "on" : "") + '" data-action="auth-mode" data-val="login">登录</button>' +
+            '<button class="seg-btn ' + (isReg ? "on" : "") + '" data-action="auth-mode" data-val="register">注册</button>' +
+          "</div>" +
+          '<label class="panel-label" for="auth-email">邮箱</label>' +
+          '<input id="auth-email" class="big-input profile-input" type="email" inputmode="email" autocomplete="email" spellcheck="false" placeholder="you@example.com" value="' + esc(af.email || "") + '">' +
+          '<label class="panel-label" for="auth-password" style="margin-top:16px">密码</label>' +
+          '<input id="auth-password" class="big-input profile-input" type="password" autocomplete="' + (isReg ? "new-password" : "current-password") + '" placeholder="至少 6 位">' +
+          (af.error ? '<div class="auth-error">' + esc(af.error) + "</div>" : "") +
+          '<button class="btn btn-primary btn-lg btn-block" data-action="auth-submit" style="margin-top:18px" ' + (af.busy ? "disabled" : "") + ">" + (af.busy ? "请稍候…" : (isReg ? "注册并开始同步" : "登录并同步进度")) + "</button>" +
+          '<p class="hint-line" style="text-align:center;margin-top:14px">' + (isReg ? "注册后，本机当前进度会作为你的初始进度上传到云端。" : "登录后会自动拉取云端最新进度。") + "</p>" +
+        "</div>" +
+        '<aside class="panel auth-note">' +
+          '<div class="panel-label">为什么登录？</div>' +
+          '<p>不登录也能用，进度只存在这台设备的浏览器里。</p>' +
+          '<p>登录后：本机进度自动存到云端，换手机 / 电脑用同一个邮箱登录，进度完全一致——墨墨背词、听写进度、⭐错题本、语法进度、打卡、设置、头像资料都会同步。</p>' +
+          '<p>目前只支持邮箱注册登录，不需要手机号；密码至少 6 位。</p>' +
+        "</aside>" +
+      "</div>";
+  }
+  function renderAccountPage() {
+    if (!App.auth) return renderAuthPage();
+    var p = S.profile || { name: "", nickname: "", avatar: "" };
+    var disp = p.name || p.nickname || App.auth.email;
+    return pageHead("ACCOUNT", "我的", "设置你的头像、名称和称谓；登录后所有进度自动同步到云端。") +
+      '<div class="account-layout">' +
+        '<div class="panel account-profile">' +
+          '<div class="account-avatar-row">' +
+            '<div class="account-avatar">' + avatarHTML(88) + "</div>" +
+            '<div class="account-avatar-info">' +
+              "<b>" + esc(disp) + "</b>" +
+              "<span>" + esc(App.auth.email) + "</span>" +
+              '<div class="account-avatar-actions">' +
+                '<button class="btn btn-secondary" data-action="avatar-pick">' + icon("upload", 16) + " 上传头像</button>" +
+                (p.avatar ? '<button class="btn btn-ghost danger" data-action="avatar-clear">移除头像</button>' : "") +
+                '<input type="file" id="avatar-file" accept="image/*" hidden>' +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+          '<label class="panel-label" for="profile-name" style="margin-top:22px">用户名称</label>' +
+          '<input id="profile-name" class="big-input profile-input" type="text" maxlength="24" placeholder="例如：张家瑞" value="' + esc(p.name || "") + '">' +
+          '<label class="panel-label" for="profile-nickname" style="margin-top:16px">称谓（希望怎么称呼你）</label>' +
+          '<input id="profile-nickname" class="big-input profile-input" type="text" maxlength="24" placeholder="例如：小瑞同学 / 瑞瑞" value="' + esc(p.nickname || "") + '">' +
+          '<button class="btn btn-primary btn-lg btn-block" data-action="save-profile" style="margin-top:18px">保存资料</button>' +
+        "</div>" +
+        '<aside class="panel account-sync">' +
+          '<div class="panel-label">账号与同步</div>' +
+          '<div class="account-sync-row"><span>登录邮箱</span><b>' + esc(App.auth.email) + "</b></div>" +
+          '<div class="account-sync-row"><span>同步状态</span><span id="sync-status">' + syncStatusHTML() + "</span></div>" +
+          '<button class="btn btn-secondary btn-block" data-action="sync-now" style="margin-top:12px">' + icon("refresh", 16) + " 立即同步</button>" +
+          '<p class="hint-line" style="text-align:left">会自动同步：墨墨背词、听写进度、⭐错题本、语法进度、打卡日历、设置、头像 / 名称 / 称谓。</p>' +
+          '<button class="btn btn-ghost danger btn-block" data-action="logout" style="margin-top:12px">退出登录</button>' +
+        "</aside>" +
+      "</div>";
+  }
+  D.afterSave = function () { schedulePush(); };
+
   /* ---------------- 路由 ---------------- */
   function getRoute() {
     var h = (location.hash || "#/").replace(/^#\/?/, "");
@@ -283,6 +625,7 @@
         return renderWrong();
       case "stats": return renderStats();
       case "calendar": return renderCalendar();
+      case "account": return renderAccountPage();
       default: return renderHome();
     }
   }
@@ -2246,6 +2589,37 @@
         if (location.hash === "#/wrong") render(); else location.hash = "#/wrong";
         return;
 
+      /* ---- 账号 / 同步 / 我的 ---- */
+      case "auth-mode":
+        App.authForm = App.authForm || { mode: "login", email: "", error: "", busy: false };
+        App.authForm.mode = val === "register" ? "register" : "login";
+        App.authForm.error = "";
+        render(); return;
+      case "auth-submit": submitAuthForm(); return;
+      case "logout": doLogout(); return;
+      case "save-profile": saveProfileForm(); return;
+      case "avatar-pick": { var af = document.getElementById("avatar-file"); if (af) af.click(); return; }
+      case "avatar-clear":
+        if (S.profile) { S.profile.avatar = ""; D.save(); render(); toast("头像已移除"); }
+        return;
+      case "sync-now":
+        if (!App.auth) return;
+        if (App.syncState.dirty) pushState(); else pullState();
+        toast("正在同步…");
+        return;
+      case "sync-use-cloud": {
+        var cf = App.syncConflict;
+        closeModal();
+        if (cf) { App.syncConflict = null; applyRemoteState(cf.state, cf.version); toast("已采用云端进度"); }
+        return;
+      }
+      case "sync-use-local": {
+        var cf2 = App.syncConflict;
+        closeModal();
+        if (cf2) { App.syncConflict = null; setSyncMeta({ version: cf2.version }); toast("正在用本机进度覆盖云端…"); pushState(); }
+        return;
+      }
+
       case "export-data": exportData(); return;
       case "import-data": { var fi = document.getElementById("import-file"); if (fi) fi.click(); return; }
       case "reset-data":
@@ -2303,6 +2677,7 @@
     var t = e.target;
     if (!t) return;
     if (t.id === "import-file") { handleImportFile(t.files && t.files[0]); return; }
+    if (t.id === "avatar-file") { handleAvatarFile(t.files && t.files[0]); return; }
     var key = t.getAttribute("data-setting");
     if (!key) return;
     var v = t.value;
@@ -2385,6 +2760,10 @@
     }
     var tag = (e.target && e.target.tagName) || "";
     var inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    // 登录 / 资料表单：回车提交
+    var fid = (e.target && e.target.id) || "";
+    if (e.key === "Enter" && (fid === "auth-email" || fid === "auth-password")) { e.preventDefault(); submitAuthForm(); return; }
+    if (e.key === "Enter" && (fid === "profile-name" || fid === "profile-nickname")) { e.preventDefault(); saveProfileForm(); return; }
     // 墨墨背词快捷键（弹窗打开时不响应）
     if (!App.modal && App.memo && getRoute().name === "memorize" && !App.memo.done) {
       if (e.key === "Enter" && !inField) {
@@ -2446,6 +2825,21 @@
   App.currentDay = D.todayKey();
   render();
 
+  // 云端同步：登录后启动拉一次；回到页面时拉；有未上传改动时定时补传
+  function maybePull() {
+    if (!App.auth || App.modal) return;
+    if (App.memo || App.practice || App.exam || App.gQuiz) return; // 做练习/考试中不打断
+    pullState();
+  }
+  if (App.auth) setTimeout(function () { if (App.auth) pullState(); }, 400);
+  setInterval(function () {
+    if (App.auth && App.syncState.dirty && !App.syncing && App.syncState.status !== "conflict") pushState();
+  }, 15000);
+  window.addEventListener("online", function () {
+    if (!App.auth) return;
+    if (App.syncState.dirty) pushState(); else pullState();
+  });
+
   // 每天凌晨 4 点自动刷新学习日（墨墨规则）：到期自动重置今天的状态并重新渲染
   function checkDayRollover() {
     var k = D.todayKey();
@@ -2473,6 +2867,6 @@
   App.checkDayRollover = checkDayRollover;
   setInterval(checkDayRollover, 30000);
   armRolloverTimer();
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { syncFromStorage(); checkDayRollover(); } });
-  window.addEventListener("focus", function () { syncFromStorage(); checkDayRollover(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { syncFromStorage(); checkDayRollover(); maybePull(); } });
+  window.addEventListener("focus", function () { syncFromStorage(); checkDayRollover(); maybePull(); });
 })();

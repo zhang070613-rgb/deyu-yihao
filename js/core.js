@@ -171,6 +171,7 @@
       dayDone: {},
       mainDaily: {},
       practiceDaily: {},
+      profile: { name: "", nickname: "", avatar: "" },
       settings: {
         dailyLearn: 20,
         dailyNew: 20,
@@ -213,6 +214,9 @@
     out.dayDone = (s && s.dayDone) || {};
     out.mainDaily = (s && s.mainDaily) || {};
     out.practiceDaily = (s && s.practiceDaily) || {};
+    // 个人资料（头像 dataURL / 用户名称 / 称谓）跟着进度一起云同步
+    var pr = (s && s.profile) || {};
+    out.profile = { name: String(pr.name || ""), nickname: String(pr.nickname || ""), avatar: String(pr.avatar || "") };
     // 旧数据迁移：以前「背完了」的词 → learned（计入总进度）。优先按 dayDone 账本/熟知/当天已清欠账判断。
     var doneEver = {};
     Object.keys(out.dayDone).forEach(function (d) {
@@ -302,6 +306,8 @@
   NS.state = load();
   NS.save = function () {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(NS.state)); } catch (e) {}
+    // 应用层挂钩：登录后自动把改动同步到云端（app.js 里设置 NS.afterSave）
+    if (typeof NS.afterSave === "function") { try { NS.afterSave(); } catch (e) {} }
   };
   NS.resetState = function () {
     NS.state = defaultState();
