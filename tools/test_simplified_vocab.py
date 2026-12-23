@@ -20,7 +20,7 @@ async def main():
         # 1) 词库清洗自检
         audit = await page.evaluate("""() => {
           const ws = DEYU.words;
-          const bad = ws.filter(w => /[\\[\\]()=]|\\bX\\b|\\.\\.\\.|\\+[A-Za-z]/.test([w.de, w.bare, w.answer].join(' | '))).map(w => ({id:w.id, de:w.de, answer:w.answer}));
+          const bad = ws.filter(w => { const t = [String(w.de||'').replace(/,\\s*\\.\\.\\.leute/g, ''), w.bare, w.answer].join(' | '); return /[\\[\\]()=]|\\bX\\b|\\.\\.\\.|\\+[A-Za-z]/.test(t); }).map(w => ({id:w.id, de:w.de, answer:w.answer}));
           const placeholder = ws.filter(w => w.placeholder).map(w => w.id);
           const pick = (fn) => { const w = ws.find(fn); return w ? {id:w.id, de:w.de, answer:w.answer, alts:w.alts, speak:w.speak, pluralFull:w.pluralFull, placeholder:w.placeholder} : null; };
           return {
@@ -44,6 +44,7 @@ async def main():
         assert audit["computer"]["de"] == "der Computer, -" and audit["computer"]["speak"] == "der Computer"
         assert audit["telefon"]["de"] == "das Telefon, -e" and audit["telefon"]["answer"] == "das Telefon"
         assert audit["geschaeftsmann"]["placeholder"] is False and audit["geschaeftsmann"]["pluralFull"] == "die Geschäftsleute"
+        assert audit["geschaeftsmann"]["de"] == "der Geschäftsmann, ...leute"
         assert audit["eltern"]["de"] == "die Eltern"
         assert audit["deutsch"]["de"] == "Deutsch" and audit["deutsch"]["answer"] == "Deutsch" and "das Deutsch" in audit["deutsch"]["alts"]
         assert all(s and "..." not in s["de"] and "X" not in s["de"] for s in audit["sampleSentences"])
@@ -58,7 +59,7 @@ async def main():
               const ids = u.words.map(w => w.id);
               const qs = DEYU.buildPracticeQuestions(ids, mode, 500);
               out.push({ unit: u.name, mode, total, statsTotal: us.total, usable: us.usable, skipped: us.skipped, qLen: qs.length,
-                ok: us.total === total && us.usable === total && us.skipped === 0 && us.words + us.sentences === total && qs.length === total });
+                ok: us.total === total && us.usable === total && (us.skipped || 0) === 0 && us.words + us.sentences === total && qs.length === total });
             }
           }
           return out;

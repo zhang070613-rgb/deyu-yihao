@@ -5549,7 +5549,7 @@ window.DEYU_UNITS = [
     "pluralFull": "die Geschäftsleute",
     "unit": 6,
     "unitName": "预备单元六",
-    "de": "der Geschäftsmann",
+    "de": "der Geschäftsmann, ...leute",
     "answer": "der Geschäftsmann",
     "alts": [
      "Geschäftsmann"
@@ -5563,7 +5563,7 @@ window.DEYU_UNITS = [
     "article": "der",
     "noun": "Geschäftsmann",
     "plural": "Geschäftsleute",
-    "pluralRaw": null,
+    "pluralRaw": "...leute",
     "optionalArticle": false,
     "placeholder": false,
     "short": true,

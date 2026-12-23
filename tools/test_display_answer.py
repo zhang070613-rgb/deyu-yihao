@@ -41,10 +41,10 @@ async def main():
         assert res["mein"]["de"]["ok"] and res["mein"]["noSpace"]["ok"] and res["mein"]["onlyMein"]["ok"] and res["mein"]["onlyMeine"]["ok"] and not res["mein"]["wrong"]["ok"]
 
         # UI 实测：强制当前题为 mein, meine，输入原样点击检查 → 应该答对
-        await page.click('[data-action="set-practice-mode"][data-val="zh-de"]')
         await page.evaluate("localStorage.clear()")
         await page.reload(wait_until="networkidle")
         await page.wait_for_timeout(250)
+        await page.click(".practice-more summary"); await page.wait_for_timeout(150)
         await page.click('[data-action="set-practice-mode"][data-val="zh-de"]')
         await page.click('[data-action="start-practice"]'); await page.wait_for_timeout(300)
         await page.evaluate("""() => {

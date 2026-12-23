@@ -103,15 +103,16 @@ def norm_email(email):
     return str(email or "").strip().lower()
 
 
-def rate_ok(ip):
+def rate_ok(scope, ip, limit=20, window=300):
     now = time.time()
     with _rate_lock:
-        arr = [t for t in _rate.get(ip, []) if now - t < 300]
-        if len(arr) >= 20:
-            _rate[ip] = arr
+        key = (scope, ip)
+        arr = [t for t in _rate.get(key, []) if now - t < window]
+        if len(arr) >= limit:
+            _rate[key] = arr
             return False
         arr.append(now)
-        _rate[ip] = arr
+        _rate[key] = arr
         return True
 
 
@@ -165,6 +166,15 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise ValueError("bad_json")
         return data
+
+    def _client_ip(self):
+        # 经过本机 nginx 反代时信任它写进来的 X-Real-IP，这样限速才是按真实客户端 IP 算的
+        ip = self.client_address[0]
+        if ip in ("127.0.0.1", "::1"):
+            fwd = (self.headers.get("X-Real-IP") or "").strip()
+            if fwd and len(fwd) <= 64:
+                return fwd
+        return ip
 
     def _auth_user(self):
         auth = self.headers.get("Authorization", "")
@@ -252,9 +262,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- 接口实现 ----------
     def _register(self):
-        ip = self.client_address[0]
-        if not rate_ok(ip):
-            return self._err(429, "rate_limited", "操作太频繁，请过几分钟再试")
+        ip = self._client_ip()
+        if not rate_ok("register", ip, 10, 3600):
+            return self._err(429, "rate_limited", "注册太频繁，请稍后再试")
         try:
             data = self._read_json()
         except ValueError as e:
@@ -292,9 +302,9 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"token": token, "user": {"id": user_id, "email": email, "created_at": now}})
 
     def _login(self):
-        ip = self.client_address[0]
-        if not rate_ok(ip):
-            return self._err(429, "rate_limited", "操作太频繁，请过几分钟再试")
+        ip = self._client_ip()
+        if not rate_ok("login", ip, 20, 300):
+            return self._err(429, "rate_limited", "登录尝试太频繁，请过几分钟再试")
         try:
             data = self._read_json()
         except ValueError:

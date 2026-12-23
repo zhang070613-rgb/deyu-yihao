@@ -248,8 +248,8 @@ def parse_entry(idx, unit, unit_name, line):
         plural = make_plural(noun, plural_raw)
         if plural_only:
             plural = noun
-        # 显示时把 ¨- 写成「两点在横杠上方」：-̈；去掉 ...leute、(nur Pl.) 这类占位写法
-        if plural_only or (plural_raw and plural_raw.startswith("...")):
+        # 显示时把 ¨- 写成「两点在横杠上方」：-̈；保留原词库的 ...leute 标注（如 der Geschäftsmann, ...leute → 复数 die Geschäftsleute），只去掉 (nur Pl.) 这类占位写法
+        if plural_only:
             plural_disp = None
         else:
             plural_disp = plural_raw.replace("¨-", "-\u0308") if plural_raw else plural_raw
