@@ -63,25 +63,25 @@ async def main():
         print("Q1 first-try correct ->", (await page.locator(".session-count").inner_text()).strip(), "| practiceToday:", await page.evaluate("DEYU.practiceToday()"))
         await page.keyboard.press("Enter"); await page.wait_for_timeout(220)
 
-        # Q2 答错 → 欠 2，进度不动，排到队尾
+        # Q2 答错 → 欠 3，进度不动，排到队尾
         q2 = await current(page)
         await page.fill("#practice-input", "zzzz"); await page.keyboard.press("Enter"); await page.wait_for_timeout(250)
         fb2 = await page.locator(".feedback").inner_text()
-        print("Q2 wrong ->", (await page.locator(".session-count").inner_text()).strip(), "| debt:", await page.evaluate("(k => App.practice.debt[k])(%r)" % q2["key"]), "| note has 欠 2 次正确:", "欠 2 次正确" in fb2)
+        print("Q2 wrong ->", (await page.locator(".session-count").inner_text()).strip(), "| debt:", await page.evaluate("(k => App.practice.debt[k])(%r)" % q2["key"]), "| note has 欠 3 次正确:", "欠 3 次正确" in fb2)
         assert "已完成 1 / 3" in await page.locator(".session-count").inner_text()
-        assert await page.evaluate("(k => App.practice.debt[k])(%r)" % q2["key"]) == 2
+        assert await page.evaluate("(k => App.practice.debt[k])(%r)" % q2["key"]) == 3
         await page.keyboard.press("Enter"); await page.wait_for_timeout(220)
 
-        # Q3 跳过 → 欠 2
+        # Q3 跳过 → 欠 3
         q3 = await current(page)
         await page.click('[data-action="skip-practice"]'); await page.wait_for_timeout(220)
         print("Q3 skip -> progress:", (await page.locator(".session-count").inner_text()).strip(), "| debt:", await page.evaluate("(k => App.practice.debt[k])(%r)" % q3["key"]))
         await page.keyboard.press("Enter"); await page.wait_for_timeout(220)
 
-        # 后续：队列里是 Q2 / Q3 轮流补写；记录每次补写后的进度
+        # 后续：队列里是 Q2 / Q3 轮流补写（每个要写对 3 次）；记录每次补写后的进度
         log = []
         guard = 0
-        while guard < 8 and not await page.locator(".result-wrap").count():
+        while guard < 10 and not await page.locator(".result-wrap").count():
             cur = await current(page)
             await page.fill("#practice-input", cur["ans"]); await page.keyboard.press("Enter"); await page.wait_for_timeout(230)
             d = await page.evaluate("(k => App.practice.debt[k])(%r)" % cur["key"])
@@ -93,7 +93,7 @@ async def main():
         pd = await page.evaluate("DEYU.practiceToday()")
         stt = await page.evaluate("({correct:App.practice.correct, attempts:App.practice.attempts, planTotal:App.practice.planTotal, done:Object.keys(App.practice.doneSet).length})")
         print("after finish: practiceToday:", pd, "| state:", stt, "| summary:", (await page.locator(".result-score-line").inner_text()).replace("\n", " "))
-        assert pd["done"] == 3 and stt["correct"] == 1 and stt["attempts"] == 7 and stt["done"] == 3
+        assert pd["done"] == 3 and stt["correct"] == 1 and stt["attempts"] == 9 and stt["done"] == 3
         print("summary has checkin btn:", await page.locator('[data-action="practice-check-in"]').count())
         await page.screenshot(path=os.path.join(OUT, "dictation2_summary.png"), full_page=True)
         print("ERRORS:", errs[:6])

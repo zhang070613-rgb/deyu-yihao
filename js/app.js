@@ -1341,7 +1341,7 @@
             practiceOrderOverview() +
             '<div class="panel-label" style="margin-top:14px">选择题型</div>' +
             '<div class="mode-grid" style="margin-bottom:0">' + cards + "</div>" +
-            '<div class="memo-limit-note" style="margin-top:16px">' + icon("cards", 16) + "<div><b>错题规则：</b>写错 / 跳过一次 = 欠 <b>2 次正确</b>；该词排在<b>本单元</b>最后一题后面再练，写对 2 次才抵消、进度 +1；再错再加 2 次。想收进错题本就在卡片上点 ⭐（不会自动收）。</div></div>" +
+            '<div class="memo-limit-note" style="margin-top:16px">' + icon("cards", 16) + "<div><b>错题规则：</b>写错 / 跳过一次 = 欠 <b>3 次正确</b>；该词排在<b>本单元</b>最后一题后面再练，写对 3 次才抵消、进度 +1；再错再加 3 次。想收进错题本就在卡片上点 ⭐（不会自动收）。</div></div>" +
           "</details>" +
         "</div>" +
         '<aside class="memo-side">' +
@@ -1493,7 +1493,7 @@
           '<div class="fb-row"><span>释义 / 形式</span><b>' + esc(subLine) + "</b></div>" +
           (fb.note ? '<div class="fb-note">' + esc(fb.note) + "</div>" : "") +
           (fb.ok && !fb.completed ? '<div class="fb-note">答对了！但这道题还欠 <b>' + fb.debtLeft + "</b> 次正确，已排到队尾，继续写。</div>" : "") +
-          (!fb.ok ? '<div class="fb-note">错一次欠 2 次正确，已排到队尾；这道题现在共欠 <b>' + (fb.debtLeft || 0) + "</b> 次正确。</div>" : "") +
+          (!fb.ok ? '<div class="fb-note">错一次欠 3 次正确，已排到队尾；这道题现在共欠 <b>' + (fb.debtLeft || 0) + "</b> 次正确。</div>" : "") +
           (fb.ok && fb.completed && fb.repaid ? '<div class="fb-note">欠账清零，这题完成。</div>' : "") +
           '<div class="fb-note">词性：' + esc(w.pos) + (w.gender ? " · " + esc(w.gender) : "") + (w.article ? " · 冠词 " + esc(w.article) : "") + "</div>" +
         "</div>" +
@@ -1546,7 +1546,7 @@
         requeuePractice(st, q);
       }
     } else {
-      st.debt[key] = (st.debt[key] || 0) + 2;
+      st.debt[key] = (st.debt[key] || 0) + 3;
       debtLeft = st.debt[key];
       // 不再自动收进错题本：只有卡片上点 ⭐ 加星的词才进
       if (!st.wrongSeen[key]) { st.wrongSeen[key] = true; st.wrongList.push({ wordId: w.id, mode: q.mode, your: st.input, skipped: false }); }
@@ -1562,11 +1562,11 @@
     var key = practiceKey(q);
     st.attempted[key] = true;
     st.attempts = (st.attempts || 0) + 1;
-    st.debt[key] = (st.debt[key] || 0) + 2;
+    st.debt[key] = (st.debt[key] || 0) + 3;
     var debtLeft = st.debt[key];
     if (!st.wrongSeen[key]) { st.wrongSeen[key] = true; st.wrongList.push({ wordId: w.id, mode: q.mode, your: "", skipped: true }); }
     requeuePractice(st, q);
-    st.checked = { ok: false, skipped: true, note: "先记住完整形式，排到本单元后面要写对 2 次才算完成。", your: "", completed: false, debtLeft: debtLeft };
+    st.checked = { ok: false, skipped: true, note: "先记住完整形式，排到本单元后面要写对 3 次才算完成。", your: "", completed: false, debtLeft: debtLeft };
     D.recordDaily(false);
     render();
   }

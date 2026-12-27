@@ -62,10 +62,14 @@ async def main():
             await answer_practice(page, ok=True)
         q39 = await cur_q(page)
         check(q39["wordId"] == "u2-01", "预备二另外 38 词答完 → 马上回练刚才错的 u2-01（还没进预备三）")
-        await answer_practice(page, ok=True)   # 欠 1 次
+        await answer_practice(page, ok=True)   # 欠 2 次
         await page.wait_for_timeout(80)
         q40 = await cur_q(page)
-        check(q40["wordId"] == "u2-01", "还欠 1 次正确 → 紧接着再练 u2-01（本单元没别的题了）")
+        check(q40["wordId"] == "u2-01", "还欠 2 次正确 → 紧接着再练 u2-01（本单元没别的题了）")
+        await answer_practice(page, ok=True)   # 欠 1 次
+        await page.wait_for_timeout(80)
+        q41 = await cur_q(page)
+        check(q41["wordId"] == "u2-01", "还欠 1 次正确 → 继续再练 u2-01")
         idx_now = await page.evaluate("App.practice.idx")
         qs2 = await page.evaluate("App.practice.qs.slice(%d, %d).map(q => q.wordId)" % (idx_now + 1, idx_now + 3))
         check(qs2 == ["u3-01", "u3-02"], "再答一次就进预备三：" + str(qs2))
@@ -73,7 +77,7 @@ async def main():
         await page.wait_for_timeout(100)
         pd = await page.evaluate("DEYU.practiceToday()")
         nxt = await cur_q(page)
-        check(pd["done"] == 39 and nxt["wordId"] == "u3-01", "40 次作答后进度 39/59，进入预备三第 1 题")
+        check(pd["done"] == 39 and nxt["wordId"] == "u3-01", "42 次作答后进度 39/59，进入预备三第 1 题")
 
         print("== 2. 墨墨背词卡片加星 + 叮铃流星音效 + 不加星不进错题本 ==")
         await page.evaluate("localStorage.clear()")

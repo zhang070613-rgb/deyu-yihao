@@ -164,15 +164,15 @@ async def main():
             await page.click('[data-action="next-practice"]'); await page.wait_for_timeout(60)
         nxt = await page.evaluate("App.practice.qs[App.practice.idx].wordId")
         check(nxt == "u1-01", "答错的 u1-01 排到队尾再现")
-        # 把 u1-01 写对两次
-        for _ in range(2):
+        # 把 u1-01 写对三次（错一次欠 3 次正确）
+        for _ in range(3):
             w = await page.evaluate("DEYU.byId['u1-01'].answer")
             await page.fill("#practice-input", w); await page.click('[data-action="check-practice"]'); await page.wait_for_timeout(60)
             await page.click('[data-action="next-practice"]'); await page.wait_for_timeout(60)
         await page.wait_for_timeout(150)
         check(await page.locator(".result-wrap").count() == 1, "3 题全部完成进入结算")
         pd = await page.evaluate("DEYU.practiceToday()")
-        check(pd["done"] == 3, "今日进度 3/3（错题补写两遍后计进度）")
+        check(pd["done"] == 3, "今日进度 3/3（错题补写三遍后计进度）")
         pos4 = await page.evaluate("DEYU.state.settings.practicePos")
         check(pos4 == "u1-04", "进度推进到 u1-04：" + str(pos4))
 
