@@ -777,7 +777,10 @@
     var pendingSet = {};
     pending.forEach(function (id) { pendingSet[id] = true; });
     var dueReview = NS.dueIds().filter(function (id) { return !pendingSet[id]; });
-    var fresh = NS.words.filter(function (w) { return !NS.isLearnedId(w.id) && !pendingSet[w.id]; });
+    // 以前见过但没背完（learned=false）又到期了的词已在 dueReview 里，别再当新词塞一遍
+    var dueSet = {};
+    dueReview.forEach(function (id) { dueSet[id] = true; });
+    var fresh = NS.words.filter(function (w) { return !NS.isLearnedId(w.id) && !pendingSet[w.id] && !dueSet[w.id]; });
     var remaining = Math.max(0, dl - mainDone);
     var newQuota = Math.max(0, remaining - pending.length - dueReview.length);
     var newIds = fresh.slice(0, newQuota).map(function (w) { return w.id; });
