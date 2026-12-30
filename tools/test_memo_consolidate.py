@@ -74,7 +74,7 @@ async def main():
         check("预备单元二" in ctx and await page.locator(".memo-ctx-kind.retry").count() == 0, "到预备二后没有巩固标记：" + ctx.replace("\n", " "))
         main_done = await page.evaluate("DEYU.mainDoneToday()")
         check(main_done == 45, "今日目标完成数 45（u1 45 个）")
-        check(await page.evaluate("DEYU.learnedCount()") == 45, "总进度 45 / 246")
+        check(await page.evaluate("DEYU.learnedCount()") == 45, "总进度 45 / 1100")
         await page.screenshot(path=os.path.join(OUT, "13_after_unit_consolidate.png"), full_page=True)
 
         # 单元单独背里也一样：模糊词排到本单元最后

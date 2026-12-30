@@ -1,0 +1,136 @@
+德语（原样整体） 中文意思 性/数标注
+essen 吃 —
+das Brötchen, - 小面包 中性
+die Butter 黄油 阴性
+das Mineral, -e/-ien 矿物 中性
+das Mineralwasser 矿泉水 中性
+der Orangensaft, ¨-e 橙汁 阳性
+das Müsli, -s 混合麦片 中性
+die Serviette, -n 餐巾 阴性
+das Geschirr, -e （盛食物用的）餐具，茶具 中性
+das Besteck, -e 餐具（刀、叉、匙） 中性
+das Messer, - 刀 中性
+die Gabel, -n 叉 阴性
+der Löffel, - 匙 阳性
+das Essstäbchen, - 筷子 中性
+die Schale, -n 碗 阴性
+das Schälchen, - 小碗 中性
+das Mantou, -s 馒头 中性
+das Baozi, -s 包子 中性
+der Reisbrei, -e 米粥 阳性
+das Salzgemüse, - 咸菜 中性
+das Problem, -e 问题，难题 中性
+die Liebe 爱情 阴性
+durch 通过，由 —
+der Magen, ¨-/¨ 胃 阳性
+frühstücken 吃早餐；早餐吃…… —
+mittag/essen 吃午饭 —
+eben 正是，就是，恰恰 —
+nichts 什么也没有 —
+rauchen 吸烟 —
+die Zigarette, -n 香烟 阴性
+gesund 健康的 —
+ungesund 不健康的，有病的 —
+wollen 愿意，打算，要 —
+die Medizinstudentin, -nen 医科女大学生 阴性
+der Prinz, -en 王子 阳性
+der Mittag, -e 中午 阳性
+zu Mittag essen 吃午饭 —
+der Bürger, - 公民 阳性
+der Bettler, - 乞丐 阳性
+zum Frühstück 吃早餐时 —
+das Wurstbrot, -e 夹香肠面包 中性
+das Käsebrot, -e 夹奶酪面包 中性
+der/das Joghurt, -s 酸奶 阳性/中性
+satt 吃饱的 —
+die Hauptmahlzeit, -en 正餐，午餐 阴性
+warm 热的 —
+das Abendessen, - 晚餐，晚饭 中性
+mit/gehen 同去，同行 —
+sollen 应该 —
+schmecken 有味道，有滋味 —
+am besten 最好 —
+normal 正常的，平常的 —
+zusammen/stellen 制定，编制 —
+aus/sehen 显得……，显出……的样子 —
+die Bedienung, -en 服务，招待；服务员 阴性
+Was gibt's denn heute? 今天有什么（饭菜）？ —
+die Bohne, -n 豆 阴性
+der Eintopf 杂烩，一锅煮 阳性
+der Bohneneintopf 杂豆（为主的）一锅煮 阳性
+der Fisch, -e 鱼 阳性
+das Filet, -s 里脊肉 中性
+das Fischfilet, -s 鱼片 中性
+die Suppe, -n 汤 阴性
+die Tomate, -n 西红柿 阴性
+das Schwein, -e 猪 中性
+der Braten, - 烤肉，煎肉 阳性
+der Schweinebraten, - 烤猪肉 阳性
+der Salat, -e 色拉，凉拌菜 阳性
+das Gericht, -e 菜肴，一道菜 中性
+der/die Nächste 下一位 阳性/阴性
+der Apfelsaft, ¨-e 苹果汁 阳性
+der Durst 渴 阳性
+frei 空闲的，空着的；自由的 —
+der Appetit 食欲，胃口 阳性
+Guten Appetit! 祝胃口好！ —
+gleichfalls 也，同样地 —
+ausgezeichnet 极好的，出色的 —
+ein/laden 邀请 —
+das Schweinefilet, -s 猪肉里脊 中性
+süß 甜的 —
+sauer 酸的 —
+besonders 特别，非常 —
+der Apfelkuchen, - 苹果蛋糕 阳性
+die Vorspeise, -n 餐前小吃 阴性
+das Hauptgericht, -e 主菜，主餐 中性
+die Nachspeise, -n 饭后甜食 阴性
+das Eis 冰激凌，冰糕 中性
+die Brühe, -n 肉汤，清汤 阴性
+das Huhn, ¨-er 鸡 中性
+die Hühnerbrühe, -n 鸡汤 阴性
+die Rinderbrühe, -n 牛肉汤 阴性
+die Nudel, -n 面条 阴性
+das Steak, -s 肉排 中性
+das Restaurant, -s 饭店，酒楼，餐馆 中性
+der Gast, ¨-e 客人 阳性
+der Ober, - 餐厅男服务员 阳性
+die Speisekarte, -n 菜单 阴性
+das Rindersteak 牛排 中性
+Bitte sehr. 不客气。 —
+empfehlen 推荐，介绍 —
+der Rotwein, -e 红葡萄酒 阳性
+passen 合适，适合于；与……相配 —
+Zum Wohl! 祝您健康！干杯！（祝酒用语） —
+bringen 带来，送来 —
+sofort 立即，马上 —
+der Nachtisch 饭后甜点或水果等 阳性
+der Eisbecher, - （一杯）冰淇淋 阳性
+die Rechnung, -en 账单 阴性
+Stimmt so. 就这样好了（不用找零钱）。 —
+das Trinkgeld, -er 小费 中性
+die Bar, -s 酒吧 阴性
+der Weißwein, -e 白葡萄酒 阳性
+der Becher, - （平底无柄）杯 阳性
+die Beijing-Ente, -n 北京烤鸭 阴性
+das Jiaozi, -s 饺子 中性
+Schweinefleisch süß-sauer 糖醋里脊，古老肉 —
+rot 红的 —
+weiß 白的 —
+schwarz 黑的 —
+der/die Deutsche 德国人 阳性/阴性
+die Pizza, -s/Pizzen 比萨饼 阴性
+der Termin, -e 日期 阳性
+bestellen 订购，点（饭菜） —
+schwimmen 游泳 —
+der Hamburger 汉堡包 阳性
+ein bisschen 少量，少许，一点儿 —
+ab/holen 接 —
+zurück/kommen 回来，归来 —
+los/gehen 开始；动身 —
+ab/fahren 开出，开走 —
+mit/bringen 带来，赠送 —
+verkaufen 卖 —
+auf/machen 打开 —
+vor/lesen 朗读 —
+本单元合计 134个词条 —

@@ -881,7 +881,7 @@
     return { total: total, words: words, sentences: sentences, usable: total };
   };
   /* ---------- 听写 / 默写顺序进度（和墨墨背词同规则：按单元顺序往下排） ---------- */
-  // 下次默写从词库第几个词开始（词库顺序 = 预备一 → 预备六，单元内按词表顺序）
+  // 下次默写从词库第几个词开始（词库顺序 = 预备一 → 预备六 → Lektion 1 → Lektion 8，单元内按词表顺序）
   NS.practicePosIndex = function () {
     var st = NS.state.settings || {};
     if (st.practicePos) {
@@ -960,14 +960,23 @@
     }
     return out.slice(0, Math.min(count || 20, out.length));
   };
-  // 每个预备单元关联的语法点（选单元考试时，语法题只从这些章节抽）
+  // 每个单元关联的语法点（选单元考试时，语法题只从这些章节抽）
+  // u1–u6 = 预备单元 Vorkurs 1–6；u7–u14 = 正式单元 Lektion 1–8
   NS.UNIT_GRAMMAR = {
     u1: ["g01", "g02", "g03", "g04", "g05"],
     u2: ["g02", "g03", "g04", "g05"],
     u3: ["g01", "g02", "g03", "g04", "g05", "g10"],
     u4: ["g02", "g03", "g04", "g05", "g06", "g10"],
     u5: ["g02", "g03", "g04", "g05"],
-    u6: ["g01", "g02", "g03", "g04", "g05", "g06", "g10"]
+    u6: ["g01", "g02", "g03", "g04", "g05", "g06", "g10"],
+    u7: ["g01", "g03", "g04", "g05", "g06"],
+    u8: ["g01", "g03", "g04", "g05", "g10"],
+    u9: ["g06", "g07", "g08", "g10"],
+    u10: ["g02", "g03", "g08", "g12"],
+    u11: ["g03", "g06", "g07", "g13"],
+    u12: ["g02", "g07", "g08", "g10"],
+    u13: ["g02", "g08", "g11", "g13"],
+    u14: ["g08", "g10", "g13"]
   };
   NS.getScopeGrammar = function (scope) {
     if (!scope || scope === "all") return NS.grammar.map(function (ch) { return ch.id; });

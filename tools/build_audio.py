@@ -17,6 +17,8 @@ PARSED = os.path.join(ROOT, "source", "vocab_parsed.json")
 AUDIO = os.path.join(ROOT, "audio")
 VOICE = "de-DE-KatjaNeural"
 RATE = "-8%"
+# Edge-TTS 不走系统环境代理变量，需要显式传：HTTPS_PROXY=http://127.0.0.1:10808 python tools/build_audio.py
+PROXY = os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or None
 
 
 async def gen_one(sem, text, path, force=False):
@@ -25,7 +27,7 @@ async def gen_one(sem, text, path, force=False):
     async with sem:
         for attempt in range(3):
             try:
-                tts = edge_tts.Communicate(text, VOICE, rate=RATE)
+                tts = edge_tts.Communicate(text, VOICE, rate=RATE, proxy=PROXY)
                 await tts.save(path)
                 if os.path.getsize(path) > 500:
                     return "ok"
@@ -45,7 +47,7 @@ async def main():
         for w in u["words"]:
             path = os.path.join(ROOT, w["audio"].replace("/", os.sep))
             jobs.append((w["speak"], path))
-    sem = asyncio.Semaphore(4)
+    sem = asyncio.Semaphore(6)
     results = await asyncio.gather(*[gen_one(sem, t, p, force) for t, p in jobs])
     ok = results.count("ok"); skip = results.count("skip")
     errs = [r for r in results if r.startswith("ERR") or r == "empty"]

@@ -158,7 +158,7 @@
   function scopePills() {
     var cur = S.settings.scope || "all";
     var items = [{ v: "all", label: "全部单元" }].concat(D.units.map(function (u) {
-      return { v: "u" + u.unit, label: u.name.replace("预备单元", "预备") };
+      return { v: "u" + u.unit, label: unitShortLabel(u) };
     }));
     return '<div class="pill-row">' + items.map(function (it) {
       return '<button class="pill ' + (cur === it.v ? "on" : "") + '" data-action="set-scope" data-val="' + it.v + '">' + it.label + "</button>";
@@ -708,6 +708,11 @@
   function unitColors(n) {
     return ["#58cc02", "#0071e3", "#ff9500", "#8e6cf4", "#00b8a9", "#ff2d55"][(n - 1) % 6];
   }
+  // 单元分两段：预备单元（Vorkurs 1–6，unit 1–6）+ 正式单元（Lektion 1–8，unit 7–14）
+  function unitStage(u) { return u.stage || (u.unit > 6 ? "lektion" : "vorkurs"); }
+  function unitBadge(u) { return unitStage(u) === "lektion" ? "L" + (u.unit - 6) : "0" + u.unit; }
+  function unitShortLabel(u) { return unitStage(u) === "lektion" ? "L" + (u.unit - 6) : u.name.replace("预备单元", "预备"); }
+  function unitTitle(u) { return unitStage(u) === "lektion" ? u.name : u.name.replace("预备单元", "预备"); }
   function renderHome() {
     var stats = D.getStats();
     var todayA = (S.daily[D.todayKey()] || {}).a || 0;
@@ -742,21 +747,29 @@
     var sampleWord = D.words.filter(function (w) { return w.bare === "Tag"; })[0];
     var sample = sampleWord ? sampleWord.bare : "Tag";
 
-    var unitsHTML = D.units.map(function (u) {
-      var st = D.unitLearnStats(u.unit);
-      var mastered = 0;
-      u.words.forEach(function (w) { if (D.isMastered(S.vocab[w.id])) mastered++; });
-      var pct = pctOf(st.learned, u.count);
-      return '<button type="button" class="unit-card unit-card-btn" data-action="start-unit-memo" data-val="' + u.unit + '" style="--uc:' + unitColors(u.unit) + '">' +
-        '<div class="unit-badge">0' + u.unit + "</div>" +
-        '<div class="unit-body">' +
-          '<div class="unit-name">' + u.name + "</div>" +
-          '<div class="unit-de">' + u.de + " · " + u.count + " 词</div>" +
-          bar(pct, "bar-thin") +
-          '<div class="unit-meta"><span>已背 ' + st.learned + " / " + u.count + "</span><span>掌握 " + mastered + "</span></div>" +
-        "</div>" +
-        '<span class="unit-chev">' + icon("chevron", 18) + "</span></button>";
-    }).join("");
+    var vorkUnits = D.units.filter(function (u) { return unitStage(u) === "vorkurs"; });
+    var lekUnits = D.units.filter(function (u) { return unitStage(u) === "lektion"; });
+    function unitCardsHTML(list) {
+      return list.map(function (u) {
+        var st = D.unitLearnStats(u.unit);
+        var mastered = 0;
+        u.words.forEach(function (w) { if (D.isMastered(S.vocab[w.id])) mastered++; });
+        var pct = pctOf(st.learned, u.count);
+        return '<button type="button" class="unit-card unit-card-btn" data-action="start-unit-memo" data-val="' + u.unit + '" style="--uc:' + unitColors(u.unit) + '">' +
+          '<div class="unit-badge">' + unitBadge(u) + "</div>" +
+          '<div class="unit-body">' +
+            '<div class="unit-name">' + u.name + "</div>" +
+            '<div class="unit-de">' + u.de + " · " + u.count + " 词</div>" +
+            bar(pct, "bar-thin") +
+            '<div class="unit-meta"><span>已背 ' + st.learned + " / " + u.count + "</span><span>掌握 " + mastered + "</span></div>" +
+          "</div>" +
+          '<span class="unit-chev">' + icon("chevron", 18) + "</span></button>";
+      }).join("");
+    }
+    function sumUnitCount(list) { return list.reduce(function (a, u) { return a + u.count; }, 0); }
+    var unitsHTML = unitCardsHTML(vorkUnits);
+    var lekUnitsHTML = unitCardsHTML(lekUnits);
+    var heroLeadText = "预备 " + vorkUnits.length + " 单元 + 正式 " + lekUnits.length + " 单元 · 共 " + total + " 词，一点一点拿下。";
 
     var quickHTML =
       '<a class="quick-card" href="#/practice" data-action="quick-practice" data-val="listen-de"><span class="qc-ic green">' + icon("volume", 22) + "</span><span class=\"qc-title\">听音写词</span><span class=\"qc-sub\">听发音 · 打德语</span></a>" +
@@ -780,7 +793,7 @@
         '<div class="hero-copy">' +
           '<p class="eyebrow">DEUTSCH EINS · 当代大学德语 1</p>' +
           '<h1 class="hero-title">德语一号<span class="dot">.</span></h1>' +
-          '<p class="hero-lead">预备单元 ' + total + ' 词，一点一点拿下。<br>按单元顺序背单词、听音写词、模拟机考，都在这。</p>' +
+          '<p class="hero-lead">' + heroLeadText + '<br>按单元顺序背单词、听音写词、模拟机考，都在这。</p>' +
           '<div class="hero-cta">' +
             (todayDone
               ? '<a class="btn btn-primary btn-lg" href="#/memorize">' + startLabel + "</a>"
@@ -815,9 +828,13 @@
       "</section>" +
 
       '<section class="section">' +
-        '<div class="section-head"><div><h2>预备单元</h2><p>六个单元 · ' + D.words.length + " 词 · 点一个单元直接单独背；按顺序背去「墨墨背词」</p></div></div>" +
+        '<div class="section-head"><div><h2>预备单元</h2><p>' + vorkUnits.length + " 个单元 · " + sumUnitCount(vorkUnits) + " 词 · 点一个单元直接单独背；按顺序背去「墨墨背词」</p></div></div>" +
         '<div class="unit-grid">' + unitsHTML + "</div>" +
       "</section>" +
+      (lekUnits.length ? '<section class="section">' +
+        '<div class="section-head"><div><h2>正式单元</h2><p>Lektion 1–' + lekUnits.length + " · " + lekUnits.length + " 个单元 · " + sumUnitCount(lekUnits) + " 词 · 课本正式单元，接着预备单元往下背</p></div></div>" +
+        '<div class="unit-grid">' + lekUnitsHTML + "</div>" +
+      "</section>" : "") +
 
       '<section class="section">' +
         '<div class="section-head"><div><h2>专项练习</h2><p>听、写、考，全部改成主动输出</p></div></div>' +
@@ -954,9 +971,9 @@
       var cur = nextPos && nextPos.unit === u.unit;
       var cls = "mu-card" + (done ? " done" : "") + (cur ? " cur" : "");
       return '<button type="button" class="' + cls + '" data-action="start-unit-memo" data-val="' + u.unit + '">' +
-          '<span class="mu-badge" style="background:' + unitColors(u.unit) + '">0' + u.unit + "</span>" +
+          '<span class="mu-badge" style="background:' + unitColors(u.unit) + '">' + unitBadge(u) + "</span>" +
           '<span class="mu-body">' +
-            '<span class="mu-top"><b>' + esc(u.name.replace("预备单元", "预备")) + '</b><span class="mu-num">' + st.learned + " / " + st.total + "</span></span>" +
+            '<span class="mu-top"><b>' + esc(unitTitle(u)) + '</b><span class="mu-num">' + st.learned + " / " + st.total + "</span></span>" +
             bar(pctOf(st.learned, st.total), "bar-thin") +
             '<span class="mu-sub">' + (done ? "已背完 · 点进去复习" : (cur ? "顺序背词正在背这里" : (st.learned > 0 ? "背了 " + st.learned + " 个" : "还没开始"))) + "</span>" +
           "</span>" +
@@ -971,7 +988,7 @@
         "<li><b>复习时间按认识程度排</b>：新词第一次反馈——<b>认识 → 7 天后</b>复习；<b>模糊 / 忘记 → 第二天</b>复习。到期复习的词：<b>认识</b> → 下次间隔由 FSRS 自动拉长；<b>模糊 / 忘记 → 明天</b>再复习；<b>熟知</b> → 以后永远不再复习。</li>" +
         "<li><b>当天规则</b>：点「认识」当天就算背完；点「模糊」欠 2 次「认识」、点「忘记」欠 3 次「认识」，每点一次「认识」还 1 次，欠账清零才算完成。欠账的词排在本单元最后——本单元其它词背完马上巩固，不拖到后面单元。</li>" +
         "<li><b>卡片标记</b>：卡片上橙色「复习词」= 以前背过、今天到期要复习的词；蓝色「新词」= 第一次背的词。</li>" +
-        "<li><b>总进度</b>：欠账清零 = 背过这个词，计入总进度 X / 246（主流程和单元单独背都算，每个词只算一次）。</li>" +
+        "<li><b>总进度</b>：欠账清零 = 背过这个词，计入总进度 X / " + total + "（主流程和单元单独背都算，每个词只算一次）。</li>" +
         "<li><b>单元单独背</b>：点旁边单元直接背这一课，也计入总进度，但不占今日目标。</li>" +
         "<li>每天凌晨 4 点刷新学习日（0:00–3:59 还算前一天）；进度只存在本机浏览器，换设备前请先导出备份。</li>" +
         "</ul></details>";
@@ -1248,8 +1265,10 @@
     var us = D.unitStats("all");
     var pos = D.practicePosInfo();
     var chain = D.units.map(function (u) {
-      return '<span class="us-chain-item' + (pos.unit === u.unit ? " cur" : "") + '">' + esc(u.name.replace("预备单元", "预备")) + " " + u.count + "</span>";
+      return '<span class="us-chain-item' + (pos.unit === u.unit ? " cur" : "") + '">' + esc(unitShortLabel(u)) + " " + u.count + "</span>";
     }).join('<span class="us-chain-arrow">→</span>');
+    var firstUnit = D.units[0], lastUnit = D.units[D.units.length - 1];
+    var chainRange = firstUnit && lastUnit ? (unitShortLabel(firstUnit) + " → " + unitShortLabel(lastUnit)) : "";
     return '<div class="unit-stats">' +
       '<div class="us-title">全部词库 ' + us.total + " 题 · 按单元顺序排好（接着上次位置往下排）</div>" +
       '<div class="us-nums">' +
@@ -1259,7 +1278,7 @@
         '<div class="ok"><b>' + us.usable + '</b><span>全部可默写</span></div>' +
       "</div>" +
       '<div class="us-chain">' + chain + "</div>" +
-      '<div class="us-note">默写永远从「现在默写到」的位置接着往下排（不用选范围、也不会重置位置）：按 预备一 → 预备六 的单元顺序连续出题，一个单元出完自动接着下一单元，输入多少题就连续出多少题（全部 ' + us.total + " 词排完一圈再从预备一接着排）。</div>" +
+      '<div class="us-note">默写永远从「现在默写到」的位置接着往下排（不用选范围、也不会重置位置）：按 ' + esc(chainRange) + ' 的单元顺序连续出题，一个单元出完自动接着下一单元，输入多少题就连续出多少题（全部 ' + us.total + " 词排完一圈再从 " + esc(firstUnit ? unitShortLabel(firstUnit) : "") + " 接着排）。</div>" +
       "</div>";
   }
   function practiceStartPlan() {
@@ -1311,9 +1330,9 @@
       var ws = D.getScopeWords("u" + u.unit);
       var cur = pos.unit === u.unit;
       return '<button type="button" class="mu-card' + (cur ? " cur" : "") + '" data-action="start-unit-practice" data-val="' + u.unit + '">' +
-          '<span class="mu-badge" style="background:' + unitColors(u.unit) + '">0' + u.unit + "</span>" +
+          '<span class="mu-badge" style="background:' + unitColors(u.unit) + '">' + unitBadge(u) + "</span>" +
           '<span class="mu-body">' +
-            '<span class="mu-top"><b>' + esc(u.name.replace("预备单元", "预备")) + '</b><span class="mu-num">' + ws.length + " 题</span></span>" +
+            '<span class="mu-top"><b>' + esc(unitTitle(u)) + '</b><span class="mu-num">' + ws.length + " 题</span></span>" +
             '<span class="mu-sub">' + esc(u.de || "") + (cur ? " · 顺序默写正在这里" : " · 单独练这一课") + "</span>" +
           "</span>" +
           '<span class="mu-go">单独练</span>' +

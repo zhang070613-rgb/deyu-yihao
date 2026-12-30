@@ -24,8 +24,8 @@ async def main():
         print("panels:", await page.locator("main .panel").count(), "| start btn:", await page.locator('[data-action="start-practice"]').inner_text())
         await page.screenshot(path=os.path.join(OUT, "tidy_practice_desktop.png"), full_page=True)
         assert "需跳过" not in txt and len(nums) == 4
-        assert nums[0].startswith("246") and nums[3].startswith("246")
-        assert "全部词库 246 题 · 按单元顺序排好" in txt and "预备一 45" in txt and "预备六 68" in txt
+        assert nums[0].startswith("1100") and nums[3].startswith("1100")
+        assert "全部词库 1100 题 · 按单元顺序排好" in txt and "预备一 45" in txt and "预备六 68" in txt and "L8 87" in txt
         m = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
         mp = await m.new_page()
         await mp.goto(BASE + "practice", wait_until="networkidle")

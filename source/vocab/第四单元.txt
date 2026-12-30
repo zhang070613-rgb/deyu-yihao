@@ -1,0 +1,84 @@
+德语（原样整体） 中文意思 性/数标注
+das Lernen 学习 中性
+die Gruppe, -n 小组，班 阴性
+wichtig 重要的 —
+das Fach, ¨-er 格（层）；学科，专业 中性
+der Sinn 意义 阳性
+bauen 建造 —
+bekannt 有名的；熟悉的 —
+das Bekannte 熟悉的东西 中性
+das Gedächtnis, -se 记忆力 中性
+die Übersetzung, -en 翻译 阴性
+behalten 保存，保留；记住 —
+die Methode, -n 方法 阴性
+die Lernmethode, -n 学习方法 阴性
+das Alphabet, -e 字母表；字母顺序 中性
+täglich 每天的，天天的 —
+der Tipp, -s （支）招儿，好建议，好主意 阳性
+die Wortgruppe, -n 词组 阴性
+allein 单独，一个人 —
+besser 较好的，更好的 —
+leicht 容易的 —
+intelligent 聪明的，智慧的 —
+unintelligent 不聪明的，不明智的 —
+vielleicht 也许 —
+kennen 认识 —
+die Bedeutung, -en 意义 阴性
+die Busfahrkarte, -n 公共汽车票 阴性
+denken 想到 —
+dabei 与此同时；此外 —
+auf/schreiben 写下，记下 —
+ordnen 整理，归类 —
+der Wortschatz 词汇；词汇量 阳性
+nach 根据，按照 —
+bilden 造成，构成 —
+die Lernkartei, -en 学习卡片（索引） 阴性
+der Karteikasten, ¨- 卡片箱 阳性
+die Karteikarte, -n 索引卡片 阴性
+brauchen 需要 —
+kaufen 买 —
+die Vorderseite, -n 正面 阴性
+die Rückseite, -n 反面，背面 阴性
+ohne 没有，无，不包括 —
+können 能够，会；可以 —
+der Fehler, - 错误 阳性
+wieder 又，再一次 —
+stecken 插入，插进；插在 —
+wirklich 真的，确实的 —
+prima 头等的，极好的 —
+die Arbeit, -en 劳动，工作 阴性
+die Arbeiterin, -nen 女工人 阴性
+die Arbeitszeit, -en 工作、劳动时间 阴性
+chinesisch 中国的；中式的；汉语的 —
+englisch 英国的；英语的 —
+italienisch 意大利的 —
+französisch 法国的；法语的 —
+spanisch 西班牙的 —
+europäisch 欧洲的 —
+amerikanisch 美国的 —
+telefonieren 打电话 —
+telefonisch 电话的，通过电话的 —
+der Beginn 开始，开端 阳性
+der Unterrichtsbeginn 开始上课 阳性
+enden 结束 —
+die Gitarre, -n 吉他 阴性
+der Markt, ¨-e 市场 阳性
+der Supermarkt, ¨-e 超级市场，超市 阳性
+der Fernseher, - 电视机 阳性
+Gute Nacht! 晚安！ —
+hören 听，听见 —
+die Sprachwissenschaft, -en 语言学 阴性
+das Labor, -s/-e 实验室 中性
+das Sprachlabor, -e/-s 语言实验室 中性
+die Tageszeit, -en 白天（某一段）时间 阴性
+der Wochentag, -e （除周六和周日外的）周工作日 阳性
+das Verb, -en 动词 中性
+genau 准确的 —
+bei 在某人处，在……地方 —
+die Information, -en 信息，资料；问讯处 阴性
+gleich 立即，马上 —
+müde 疲倦的，累的 —
+der Hunger 饥饿 阳性
+der Fernsehfilm, -e 电视（影）片 阳性
+an/sehen 观看，看，注视 —
+本单元合计 83个词条 —

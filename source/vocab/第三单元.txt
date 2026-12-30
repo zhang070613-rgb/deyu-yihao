@@ -1,0 +1,127 @@
+德语（原样整体） 中文意思 性/数标注
+Ach du liebe Zeit! 哎呀，天哪！ —
+lieb 可爱的，亲爱的，友好的 —
+spät 迟的，晚的 —
+der Bahnhof, ¨-e 火车站 阳性
+der Wecker, - 闹钟 阳性
+das Radio, -s 收音机 中性
+die Armbanduhr, -en 手表 阴性
+von ... bis ... 从……到…… —
+bis 直至；直到……为止 —
+um 在……点钟 —
+früh 早 —
+der Vormittag, -e 上午 阳性
+die Stunde, -n 小时，课时 阴性
+die Pünktlichkeit 准时 阴性
+fahren 行驶，乘车 —
+zu 到……去，向，往 —
+laufen 跑；步行 —
+das Viertel, - 四分之一 中性
+nach 在……之后 —
+einverstanden 同意 —
+pünktlich 准时的 —
+immer 一直，总是 —
+nie 从不，从未 —
+die Person, -en 人；个人 阴性
+Tut mir leid. 我很抱歉。 —
+vor 在……前；到……前去 —
+stehen 站立（不动）；停顿 —
+halb 半，一半 —
+weg 离开，走开 —
+dann 然后，那就 —
+nach/gehen 随在后面走；（表）走得慢 —
+vor/gehen 走在前面；（表）走得快 —
+der Mitstudent, -en 大学男同学 阳性
+die Mitstudentin, -nen 大学女同学 阴性
+alle 所有，一切；全体，全部 —
+dauern 延续，历时 —
+wie lange 多久 —
+lange 很久，好久，长时间地 —
+der Zug, ¨-e 火车 阳性
+morgens 早晨 —
+mittags 中午 —
+nachts 夜里 —
+die Fahrt, -en 行驶；旅行，行程 阴性
+etwa 大约 —
+die Dreiviertelstunde, -n 三刻钟，四十五分钟 阴性
+die Fahrkarte, -n 车票 阴性
+der Fahrkartenschalter, - 售票窗口 阳性
+von ... nach ... 从……到…… —
+die Minute, -n 分（钟） 阴性
+die Viertelstunde, -n 一刻钟，十五分钟 阴性
+eineinhalb 一个半，一又二分之一 —
+anderthalb 一个半 —
+das Fernsehen 电视 中性
+der Film, -e 电影 阳性
+an/fangen 开始 —
+kurz 短 —
+das Ende, -n 末端；结尾；终点 中性
+zu Ende sein 结束 —
+der Schultag, -e 在学校的一天 阳性
+Punkt sieben 七点正 —
+klingeln 发出铃声 —
+meinen 认为，觉得，说 —
+schlafen 睡觉 —
+gegen 将近，大约 —
+auf/stehen 起床 —
+die Unterrichtsstunde, -n 学时，课时 阴性
+meistens 大多，通常 —
+lang 长 —
+nachmittags 下午 —
+selten 少有的，罕见的 —
+die Woche, -n 周，星期 阴性
+das Wochenende, -n 周末 中性
+am Wochenende 在周末 —
+frei/haben 有空，有时间 —
+nach Hause 回家 —
+zu Hause 在家 —
+die Aufgabe, -n 任务 阴性
+die Hausaufgabe, -n 家庭作业 阴性
+weg/gehen 离开，走开 —
+spielen 玩 —
+abends 晚上 —
+oder 或者 —
+fern/sehen 看电视 —
+manchmal 有时 —
+das Bett, -en 床 中性
+ins Bett gehen 就寝 —
+der Montag, -e 星期一 阳性
+der Dienstag, -e 星期二 阳性
+der Mittwoch, -e 星期三 阳性
+der Donnerstag, -e 星期四 阳性
+der Freitag, -e 星期五 阳性
+der Sonnabend, -e 星期六 阳性
+der Samstag, -e 星期六 阳性
+der Sonntag, -e 星期日 阳性
+vor/haben 打算，计划 —
+vormittags 上午 —
+die Uhrzeit （钟表显示的）时间 阴性
+der Sport 体育 阳性
+das Mittagessen, - 午饭 中性
+die Nacht, ¨-e 夜 阴性
+das Tischtennis 乒乓，乒乓球运动 中性
+sehen 看，看见 —
+der Monat, -e 月 阳性
+der Januar, -e 一月 阳性
+der Februar, -e 二月 阳性
+der März, -e 三月 阳性
+der April, -e 四月 阳性
+der Mai, -e 五月 阳性
+der Juni, -s 六月 阳性
+der Juli, -s 七月 阳性
+der August, -e 八月 阳性
+der September, - 九月 阳性
+der Oktober, - 十月 阳性
+der November, - 十一月 阳性
+der Dezember, - 十二月 阳性
+der Frühling, -e 春天 阳性
+der Sommer, - 夏天 阳性
+der Herbst, -e 秋天 阳性
+der Winter, - 冬天 阳性
+Was ist da los? 那里有什么活动？ —
+interessant 有趣的 —
+mit/fahren 一起乘车去 —
+der Chinese, -n 中国人（男） 阳性
+die Klinik, -en 医院，诊疗所 阴性
+das Fußballspiel, -e 足球赛 中性
+本单元合计 125个词条 —

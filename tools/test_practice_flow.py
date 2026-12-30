@@ -72,7 +72,7 @@ async def main():
         await page.wait_for_timeout(200)
         check(await page.locator(".practice-more").get_attribute("open") is not None, "再切回听音写词仍保持展开")
         body = await page.locator("main").inner_text()
-        check("全部词库 246 题 · 按单元顺序排好" in body, "显示「全部词库 246 题 · 按单元顺序排好」总览")
+        check("全部词库 1100 题 · 按单元顺序排好" in body, "显示「全部词库 1100 题 · 按单元顺序排好」总览")
         check("单词" in body and "全部可默写" in body, "总览数字四格都在")
         check(await page.locator(".us-chain .us-chain-item.cur").inner_text() == "预备一 45", "单元顺序条高亮当前单元预备一")
         await page.screenshot(path=os.path.join(OUT, "40_practice_flow_setup.png"), full_page=True)
@@ -134,7 +134,7 @@ async def main():
         await page.click('.practice-go [data-action="start-practice"]')
         await page.wait_for_timeout(250)
         qs3 = await page.evaluate("App.practice.qs.map(q => q.wordId)")
-        check(len(qs3) == 59 and qs3[0] == "u6-60" and qs3[8] == "u6-68" and qs3[9] == "u1-01" and qs3[58] == "u2-05", "预备六最后 9 词 → 自动回到预备一接着出，共 59 题")
+        check(len(qs3) == 59 and qs3[0] == "u6-60" and qs3[8] == "u6-68" and qs3[9] == "u7-01" and qs3[58] == "u7-50", "预备六最后 9 词 → 自动接正式第一单元 L1 接着出，共 59 题")
         await page.click('[data-action="close-practice"]')
         await page.wait_for_timeout(150)
 

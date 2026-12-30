@@ -6,7 +6,11 @@
 txt 每行格式：德语（原样整体） 中文意思 性/数标注
 例如：der Tag, -e 白天 阳性
 
-以后新增单元（Lektion 1-10）只需把同样格式的 txt 丢进 source/vocab/，
+支持两种单元文件名：
+- 预备单元X.txt（Vorkurs 1–6，unit 号 1–6，stage = vorkurs）
+- 第X单元.txt（Lektion 1–8，unit 号 7–14，stage = lektion）
+
+以后新增单元只需把同样格式的 txt 丢进 source/vocab/，
 再运行：python tools/build_vocab.py
 """
 import glob
@@ -21,8 +25,19 @@ OUT = os.path.join(ROOT, "js", "data", "words.js")
 
 UNIT_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6,
             "七": 7, "八": 8, "九": 9, "十": 10, "十一": 11, "十二": 12}
+VORKURS_COUNT = 6  # 预备单元占 unit 1–6，正式单元（Lektion）从 7 开始
 GENDER_ARTICLE = {"阳性": "der", "阴性": "die", "中性": "das", "复数": "die"}
 CJK_RE = re.compile(r"[㐀-鿿＀-￯　-〿]")
+GENDER_RE = re.compile(r"\s+((?:阳性|阴性|中性|复数)(?:/(?:阳性|阴性|中性|复数))*|—)$")
+# 可分动词前缀（词库写法 nach/gehen）；不是前缀的 "a/b"（ein/eine、euer/eure）按并列词形处理
+SEP_PREFIXES = {"ab", "an", "auf", "aus", "bei", "ein", "fern", "fest", "frei", "her", "hin",
+                "hoch", "los", "mit", "mittag", "nach", "raus", "rein", "statt", "teil", "tief",
+                "um", "vor", "wahr", "weg", "weiter", "zu", "zurück", "zusammen", "drauflos"}
+# 以 -en/-ern/-eln 结尾但不是动词的词（避免误判成动词）
+NON_VERBS = {"eben", "eigen", "einverstanden", "außen", "gegen", "gern", "gestern", "hinten",
+             "innen", "modern", "morgen", "neben", "offen", "oben", "selten", "sieben", "unten",
+             "vorn", "zwischen", "zusammen"}
+MODAL_VERBS = {"können", "müssen", "wollen", "sollen", "dürfen", "mögen"}
 
 NUM_WORDS = {"null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben",
              "acht", "neun", "zehn", "elf", "zwölf", "hundert"}
@@ -41,9 +56,9 @@ TIME_NOUNS = {"Morgen", "Abend", "Jahr", "Uhr", "Zahl", "Nummer", "Hausnummer", 
 def split_line(line):
     """返回 (de_raw, zh, gender) 或 None"""
     line = line.strip()
-    if not line or line.startswith("德语（") or line.startswith("本单元合计"):
+    if not line or "德语（原样整体）" in line or line.startswith("德语（") or line.startswith("本单元合计"):
         return None
-    m = re.search(r"\s+(阳性|阴性|中性|复数|—)$", line)
+    m = GENDER_RE.search(line)
     if not m:
         return None
     gender = m.group(1)
@@ -68,14 +83,23 @@ def strip_pron(raw):
 
 
 def umlaut(s):
-    s = re.sub(r"([aou])", lambda m: {"a": "ä", "o": "ö", "u": "ü"}[m.group(1)], s)
-    return s.replace("au", "äu")
+    """只把最后一个可变的元音变音（复合词按最后一个词干：Kaufhaus → Kaufhäuser）。"""
+    to_um = {"a": "ä", "o": "ö", "u": "ü", "A": "Ä", "O": "Ö", "U": "Ü", "Au": "Äu", "au": "äu"}
+    m = None
+    for m in re.finditer(r"au|Au|[aouAOU]", s):
+        pass
+    if not m:
+        return s
+    tok = m.group(0)
+    return s[:m.start()] + to_um[tok] + s[m.end():]
 
 
 def make_plural(noun, raw):
     if not raw:
         return None
     raw = raw.strip()
+    if raw == "¨":
+        return umlaut(noun)
     if raw.startswith("¨-"):
         tail = raw[2:]
         stem = umlaut(noun)
@@ -87,6 +111,10 @@ def make_plural(noun, raw):
         tail = raw[3:].strip()
         if "leute" in tail and noun.endswith("mann"):
             return noun[: -len("mann")] + "leute"
+        # 省略号代表不变的词干：Doktor + ...toren → Dokt + toren；Professor + ...soren → Profes + soren
+        for k in range(len(tail) - 1, 0, -1):
+            if noun.endswith(tail[:k]):
+                return noun[:-k] + tail
         return noun + tail
     if raw in ("Firmen",):
         return raw
@@ -124,17 +152,12 @@ def classify(entry, surface, gender, raw, zh):
     pos = "其他"
     tags = []
     s = surface.strip()
+    is_noun = bool(re.match(r"^(阳性|阴性|中性|复数)", gender))
 
-    if gender in ("阳性", "阴性", "中性", "复数"):
+    if is_noun:
         kind = "noun"
         pos = "名词"
         tags.append("g03")
-        if entry.get("article") == "das" or s.rstrip("en") in ("Deutsch", "Chinesisch", "Englisch"):
-            pass
-    elif re.search(r"\+|\(", raw) and s.split(" ")[0].lower() in VERB_HINTS:
-        kind = "verb"
-        pos = "动词"
-        tags.append("g02")
     elif s in NUM_WORDS:
         kind = "number"
         pos = "数词"
@@ -156,6 +179,11 @@ def classify(entry, surface, gender, raw, zh):
         pos = "介词"
         tags.append("g10")
     elif s.split(" ")[0].lower() in VERB_HINTS and len(s.split(" ")) <= 2:
+        kind = "verb"
+        pos = "动词"
+        tags.append("g02")
+    elif (re.fullmatch(r"[a-zäöüß]+(?:en|ern|eln)", s) and s not in NON_VERBS
+          and ("/" in raw or "(" in raw or len(s.split(" ")) == 1)):
         kind = "verb"
         pos = "动词"
         tags.append("g02")
@@ -184,6 +212,10 @@ def classify(entry, surface, gender, raw, zh):
         if base.endswith("ieren"):
             tags.append("g08")
             tags.append("g09")
+        if base in MODAL_VERBS:
+            tags.append("g07")
+        if "/" in raw:
+            tags.append("g08")  # 可分动词
     if kind == "noun" and entry.get("noun") in TIME_NOUNS:
         tags.append("g06")
     if "nicht" in s:
@@ -211,14 +243,21 @@ def parse_entry(idx, unit, unit_name, line):
     answer = None
     alts = []
     speak = None
+    bare_override = None
+    pair_article = None
 
-    is_noun_line = gender in ("阳性", "阴性", "中性", "复数")
+    is_noun_line = bool(re.match(r"^(阳性|阴性|中性|复数)", gender))
 
     if is_noun_line:
-        # 处理 (das) Deutsch 形式
+        # 处理 (das) Deutsch 形式 / der/das Liter 双冠词形式
         m_opt = re.match(r"^\((der|die|das)\)\s+(.+)$", clean)
+        m_pair = re.match(r"^(der|die|das)/(der|die|das)\s+(.+)$", clean)
         m_art = re.match(r"^(der|die|das)\s+(.+)$", clean)
-        if m_opt:
+        if m_pair:
+            article = m_pair.group(1)
+            pair_article = m_pair.group(2)
+            body = m_pair.group(3)
+        elif m_opt:
             article = m_opt.group(1)
             optional_article = True
             body = m_opt.group(2)
@@ -227,7 +266,7 @@ def parse_entry(idx, unit, unit_name, line):
             article = m_art.group(1)
             body = m_art.group(2)
         else:
-            article = GENDER_ARTICLE.get(gender)
+            article = GENDER_ARTICLE.get(gender.split("/")[0])
             body = clean
         # 去掉括号注释 (Pl.)
         plural_only = "(Pl.)" in body or gender == "复数"
@@ -239,7 +278,10 @@ def parse_entry(idx, unit, unit_name, line):
         else:
             noun = body.strip()
             plural_raw = None
+        # 德语栏里的括号补充（Emmentaler (Käse) / ...toren (Dr.)）只保留正式词形
+        noun = re.sub(r"\s*\([^)]*\)", "", noun).strip()
         if plural_raw:
+            plural_raw = re.sub(r"\s+\([A-Za-zÄÖÜäöüß.]+\)$", "", plural_raw).strip()
             plural_raw = plural_raw.replace(" ", "")
         # 特殊：CD-ROM 的 plural 写成 -/-s
         if plural_raw and "/" in plural_raw:
@@ -251,18 +293,23 @@ def parse_entry(idx, unit, unit_name, line):
         # 显示时把 ¨- 写成「两点在横杠上方」：-̈；保留原词库的 ...leute 标注（如 der Geschäftsmann, ...leute → 复数 die Geschäftsleute），只去掉 (nur Pl.) 这类占位写法
         if plural_only:
             plural_disp = None
+        elif plural_raw == "¨":
+            plural_disp = "-̈"
         else:
             plural_disp = plural_raw.replace("¨-", "-\u0308") if plural_raw else plural_raw
         # 构造显示文本（语言名不加括号里的 das；只写单词本身）
+        art_disp = f"{article}/{pair_article}" if pair_article else article
         if optional_article:
             display = noun
         else:
             if plural_disp:
-                display = f"{article} {noun}, {plural_disp}"
+                display = f"{art_disp} {noun}, {plural_disp}"
             else:
-                display = f"{article} {noun}"
+                display = f"{art_disp} {noun}"
         answer = f"{article} {noun}" if article else noun
         alts = [noun]
+        if pair_article:
+            alts.append(f"{pair_article} {noun}")
         speak = f"{article} {noun}" if article else noun
         if optional_article:
             display = noun
@@ -275,13 +322,43 @@ def parse_entry(idx, unit, unit_name, line):
             speak = f"die {noun}"
             display = f"{article} {noun}"
     else:
-        # 处理多形式，如 "mein, meine" / "o. k., O. K. = okay" / 斜杠变体
+        # 处理多形式，如 "mein, meine" / "o. k., O. K. = okay" / 可分动词 nach/gehen / 斜杠变体
+        m_sep = re.match(r"^([a-zäöüß]+)/([a-zäöüß]+(?:en|ern|eln))$", clean)
+        m_eq = re.match(r"^([A-Za-zÄÖÜäöüß]+)\s*=\s*([A-Za-zÄÖÜäöüß]+)$", clean)
+        m_lead = re.match(r"^\(([^)]+)\)\s+(.+)$", clean)
+        m_tail = re.match(r"^([^(]+?)\s+\((?!\+)([^)]+)\)$", clean)
         if clean == "o. k., O. K. = okay":
             display = "okay"
             answer = "okay"
             alts = ["o. k.", "o.k.", "OK", "O.K."]
             speak = "okay"
             clean = "okay"
+        elif m_sep and m_sep.group(1) in SEP_PREFIXES:
+            # 可分动词 nach/gehen → 拼写答案 nachgehen（空格不敏感，nach gehen 也算对）
+            prefix, verb = m_sep.group(1), m_sep.group(2)
+            display = clean
+            answer = prefix + verb
+            alts = [prefix + " " + verb]
+            speak = answer
+            bare_override = answer
+        elif m_eq:
+            display = clean
+            answer = m_eq.group(1)
+            alts = [m_eq.group(2)]
+            speak = answer
+        elif m_lead:
+            # (eine) Pause machen → 答案 Pause machen，补全 eine Pause machen 也算对
+            opt, tail_w = m_lead.group(1), m_lead.group(2)
+            display = clean
+            answer = tail_w
+            alts = [opt + " " + tail_w]
+            speak = tail_w
+        elif m_tail:
+            # mögen (er möchte) → 拼写/听写答案 mögen
+            display = clean
+            answer = m_tail.group(1).strip()
+            alts = []
+            speak = answer
         elif "/" in clean:
             variants = [v.strip() for v in clean.split("/") if v.strip()]
             answer = variants[0]
@@ -320,6 +397,8 @@ def parse_entry(idx, unit, unit_name, line):
 
     if is_noun_line:
         bare = noun
+    elif bare_override:
+        bare = bare_override
     elif "/" in display:
         bare = display.split("/")[0].strip()
     elif display == "o. k., O. K. = okay":
@@ -366,11 +445,17 @@ def main():
     for path in files:
         name = os.path.splitext(os.path.basename(path))[0]
         m = re.search(r"预备单元(.+)$", name)
-        if not m:
-            # 以后加 Lektion 可以在这里扩展；暂时跳过
+        m2 = re.match(r"^第(.+)单元$", name)
+        if m:
+            unit = UNIT_NUM.get(m.group(1), 0)
+            stage, de = "vorkurs", f"Vorkurs {unit}"
+        elif m2:
+            idx = UNIT_NUM.get(m2.group(1), 0)
+            unit = VORKURS_COUNT + idx if idx else 0
+            stage, de = "lektion", f"Lektion {idx}"
+        else:
             print("skip (unsupported name):", name)
             continue
-        unit = UNIT_NUM.get(m.group(1), 0)
         if not unit:
             print("skip (unknown unit):", name)
             continue
@@ -385,15 +470,16 @@ def main():
         units.append({
             "unit": unit,
             "name": name,
-            "de": f"Vorkurs {unit}",
+            "de": de,
+            "stage": stage,
             "count": len(words),
             "words": words,
         })
         all_words.extend(words)
-        print(f"{name}: {len(words)} entries")
+        print(f"{name}: {len(words)} entries ({de})")
     units.sort(key=lambda u: u["unit"])
     # 生成 JS（不用 fetch，file:// 也能打开）
-    payload = {"units": [{"unit": u["unit"], "name": u["name"], "de": u["de"], "count": u["count"]} for u in units],
+    payload = {"units": [{"unit": u["unit"], "name": u["name"], "de": u["de"], "stage": u["stage"], "count": u["count"]} for u in units],
                "total": len(all_words)}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:

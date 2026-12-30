@@ -1,0 +1,128 @@
+德语（原样整体） 中文意思 性/数标注
+die Party, -s 舞会 阴性
+chatten （网上）聊天 —
+der Chat, -s （网上）聊天 阳性
+der Hometrainer, - 家用健身器 阳性
+surfen 冲浪 —
+joggen 慢跑 —
+das Jogging 慢跑 中性
+die Leute (Pl.) 人，人们 复数
+die Mitte 中间，中心 阴性
+in der Mitte 在中间 —
+das Klavier, -e 钢琴 中性
+kochen 煮 —
+trainieren 锻炼，训练 —
+das Computerspiel, -e 电子游戏 中性
+tanzen 跳舞 —
+ausgehen 外出，出门 —
+zeichnen 画，素描 —
+Karten spielen 打牌 —
+treiben 从事于，干 —
+Sport treiben 进行体育运动 —
+feiern 庆祝，庆贺 —
+gar nichts 一点都不 —
+tun 做，干 —
+freundlich 友好的，亲切的 —
+unfreundlich 不亲切的，不客气的，不礼貌的 —
+der Minidialog, -e 小对话 阳性
+der Papi, -s 爸爸 阳性
+helfen 帮助 —
+gefallen 使……中意，讨人喜欢 —
+eigentlich 本来，原本；其实 —
+langweilig 单调的，无聊的 —
+auf/hören 停止 —
+lieber 宁愿，宁可 —
+hoffentlich 但愿，希望 —
+sitzen 坐 —
+der Mord, -e 谋杀，杀害 阳性
+anstrengend 疲劳的，费力的 —
+nett 友好的，和蔼可亲的 —
+aus/machen 关掉 —
+schrecklich 可怕的，令人吃惊的 —
+die Katzenmusik 猫叫乐 阴性
+der Hip-Hop 嘻哈乐 阳性
+der Nerv, -en 神经 阳性
+jm auf die Nerven gehen 刺激某人的神经，使某人烦躁 —
+fehlen 缺乏，缺少 —
+der Spieler, - 游戏者，玩耍者；运动员 阳性
+hübsch 漂亮的 —
+die Größe, -n 大小，身高 阴性
+der Sieg, -e 胜利 阳性
+gewinnen 获得，赢得 —
+der Spaß, ¨-e 乐趣，愉快 阳性
+jm Spaß machen 带来乐趣 —
+schick 时髦的，漂亮的 —
+die Jeans (Pl.) 牛仔裤 复数
+der Schluss 结束，终结 阳性
+die Klaviermusik 钢琴音乐 阴性
+schreien 喊，叫 —
+der Roman, -e 长篇小说 阳性
+uninteressant 没有兴趣的，无聊的 —
+das Shopping, -s 购物 中性
+der Geburtstag, -e 生日 阳性
+das Essen 食物，饭菜 中性
+der Tanz, ¨-e 舞蹈 阳性
+das Glück 幸福，幸运 中性
+die Geburtstagsparty, -s 生日庆祝会 阴性
+gratulieren 祝贺 —
+singen 唱，唱歌 —
+das Geburtstagsgeschenk, -e 生日礼物 中性
+das Geburtstagskind, -er （过生日的）寿星 中性
+die Blume, -n 花 阴性
+der Blumenstrauß, ¨-e 花束 阳性
+das Weinglas, ¨-er 葡萄酒杯 中性
+das Programm, -e 节目；计划，方案；（计算机）程序 中性
+das Lernprogramm, -e 学习软件 中性
+funktionieren 正常运转，正常工作 —
+zuerst 首先 —
+das Würstchen, - 小香肠 中性
+bleiben 停留，待 —
+der Wunsch, ¨-e 愿望 阳性
+wünschen 祝愿，祝福 —
+der Glückwunsch, ¨-e 祝愿，祝福 阳性
+an 在……旁边；到……旁边 —
+begrüßen 欢迎 —
+geben 给，赠送 —
+dürfen 可以 —
+nützlich 有益的，有用的 —
+an/kommen 重要的是 —
+ankommen auf 重要的是 —
+traurig 悲伤的 —
+an/rufen 打电话 —
+das Wohl 幸福，健康 中性
+trinken auf 为……干杯 —
+Prost! 干杯！（祝酒用语） —
+gerade 刚好，恰好 —
+die Schwierigkeit, -en 困难 阴性
+schlimm 糟糕的，坏的 —
+darüber 关于这些，对此 —
+das Mensa-Essen 食堂的饭菜 中性
+der Gruß, ¨-e 问候 阳性
+der Volleyball, ¨-e 排球 阳性
+das Volleyballspiel, -e 排球赛 中性
+Na klar. 那当然！ —
+das Kino, -s 电影；电影院 中性
+ins Kino gehen 去看电影 —
+die Nähe 附近 阴性
+in der Nähe 在附近 —
+das Gemälde, - 油画，绘画 中性
+die Ausstellung, -en 展览 阴性
+die Gemäldeausstellung, -en 画展 阴性
+die Köchin, -nen 女厨师 阴性
+der Koch, ¨-e 厨师 阳性
+der Schuh, -e 鞋 阳性
+die Einladung, -en 邀请；请帖 阴性
+das Hemd, -en （男）衬衣 中性
+die Vase, -n 花瓶 阴性
+die Blumenvase, -n 花瓶 阴性
+das Hotel, -s 旅馆 中性
+der Spielplatz, ¨-e （儿童）游戏场 阳性
+der Baum, ¨-e 树 阳性
+das Konzert, -e 音乐会 中性
+das Museum, Museen 博物馆 中性
+womit 用什么 —
+erklären 解释，讲解 —
+die Geige, -n 小提琴 阴性
+mailen 发电子邮件 —
+die Puppe, -n 娃娃 阴性
+本单元合计 126个词条 —

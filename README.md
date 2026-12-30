@@ -1,6 +1,6 @@
 # 德语一号 · Deutsch Eins
 
-面向《当代大学德语 1》预备单元（Vorkurs 1–6，246 词）的个人德语学习站。
+面向《当代大学德语 1》预备单元（Vorkurs 1–6，246 词）+ 正式单元（Lektion 1–8，854 词，共 1100 词）的个人德语学习站。
 纯静态 HTML / CSS / JS，无后端、无构建、可离线使用，设计走极简 Apple / Duolingo 路线。
 
 在线访问：
@@ -15,7 +15,7 @@
 
 | 模块 | 说明 |
 |---|---|
-| 首页 | 今日计划、连续打卡、六个单元进度、专项练习入口、13 章语法速览 |
+| 首页 | 今日计划、连续打卡、预备 6 单元 + 正式 8 单元进度、专项练习入口、13 章语法速览 |
 | 墨墨背词 | 卡片正面**只显示德语单词**（eg. `der Tag, -e` 只显示 `Tag`），点开才显示完整形式、复数、词性、中文；**墨墨式四档反馈**：认识(Good) / 模糊(Hard) / 忘记(Again) / 熟知(永久不再复习)；**FSRS 自适应算法**（随机库 ts-fsrs 6.x，源自墨墨 DHP 模型，与 Anki 现用算法同源）：每词独立难度/稳定性/可提取性，目标记忆率 90%，最长 1 年；当天第一次反馈决定长期间隔，当天重复反馈只影响当天出现；**每日学习量 = 到期复习 + 新词（可自己输入 0–500）**，复习多时新词自动减少；**欠账弥补**：忘记欠 2 次「认识」、模糊欠 1 次「认识」，每次认识还 1 笔，欠账清零才完成/进度 +1（可累加，如忘记 2 次=欠 4 次认识）；**进度条只在欠账清零时前进**，欠账未清排到队尾 |
 | 听写练习 | 听音写词 · 听音写中文 · 看中文写德语 · 混合模式；ä/ö/ü/ß 快捷键；ae/oe/ue/ss 等价；名词只写单词也算对但提醒带冠词；不会的可以看答案，错词自动进错题本 |
 | 模拟考试 | 约 60% 词汇听写 + 40% 语法题；计时、答题卡、可跳题，交卷出分（百分制）、逐题解析，错题自动入错题本 |
@@ -52,9 +52,9 @@ deyu-yihao/
 │  ├─ core.js            ← 数据整理、localStorage、判分、SRS、队列生成
 │  ├─ audio.js           ← 播放 mp3 / 语音回退
 │  └─ app.js             ← 路由 + 全部页面
-├─ audio/                ← 246 个单词 mp3 + 62 个例句 mp3（Edge-TTS）
+├─ audio/                ← 1100 个单词 mp3 + 62 个例句 mp3（Edge-TTS）
 ├─ source/
-│  ├─ vocab/*.txt        ← 词库源文件（预备单元一~六）
+│  ├─ vocab/*.txt        ← 词库源文件（预备单元一~六 + 第一单元~第八单元 = Lektion 1–8）
 │  └─ vocab_parsed.json  ← 解析结果（中间产物）
 └─ tools/
    ├─ build_vocab.py     ← txt → js/data/words.js
@@ -65,13 +65,14 @@ deyu-yihao/
 
 ## 更新词库 / 加新单元
 
-1. 把新单元的 txt 丢进 `source/vocab/`，格式与现有文件一致（`德语原样  中文意思  性别标注`，末列 `阳性/阴性/中性/复数/—`）。
-   - 目前文件名需为 `预备单元X.txt`（X = 一~十二）；新增 `Lektion` 文件名需在 `tools/build_vocab.py` 里加解析规则。
-2. 重新生成数据与发音：
+1. 把新单元的 txt 丢进 `source/vocab/`，格式与现有文件一致（`德语原样  中文意思  性别标注`，末列 `阳性/阴性/中性/复数/—`，双冠词写 `阳性/中性` 等，可分动词写 `nach/gehen`）。
+   - 文件名 `预备单元X.txt`（X = 一~十二）→ Vorkurs，unit 1–6，stage = vorkurs
+   - 文件名 `第X单元.txt`（X = 一~十二）→ Lektion，unit 7–14（第一单元 = Lektion 1 = unit 7），stage = lektion
+2. 重新生成数据与发音（Edge-TTS 不读系统代理变量，需要显式传 `HTTPS_PROXY`）：
 
 ```bash
 python tools/build_vocab.py          # 重新生成 js/data/words.js
-python tools/build_audio.py          # 只给新词补 mp3（已存在的自动跳过）
+HTTPS_PROXY=http://127.0.0.1:10808 python tools/build_audio.py   # 只给新词补 mp3（已存在的自动跳过）
 ```
 
 3. 发布更新：`python tools/deploy_netlify.py`（国内直连 Netlify）；再 `git add -A && git commit -m "..." && git push origin main`（GitHub Pages 备用）。
@@ -91,4 +92,4 @@ python tools/build_audio.py          # 只给新词补 mp3（已存在的自动�
 
 ## 致谢
 
-详见 [THIRD_PARTY.md](THIRD_PARTY.md)。词库来自用户提供的《当代大学德语第一册词库》预备单元 1–6 txt；发音由 Microsoft Edge-TTS（de-DE-KatjaNeural）生成，仅供个人学习使用。
+详见 [THIRD_PARTY.md](THIRD_PARTY.md)。词库来自用户提供的《当代大学德语第一册词库》预备单元 1–6 + 正式单元 1–8 txt；发音由 Microsoft Edge-TTS（de-DE-KatjaNeural）生成，仅供个人学习使用。

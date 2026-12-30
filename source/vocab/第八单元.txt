@@ -1,0 +1,89 @@
+德语（原样整体） 中文意思 性/数标注
+das Sprechen 说 中性
+raten 猜，猜测 —
+effektiv 有效的，实际的 —
+aufmerksam 聚精会神的，注意的 —
+zu/hören 倾听，专心听 —
+die Freizeit 业余时间，休闲时间 阴性
+an/wenden 使用，应用 —
+aktiv 积极的，主动的 —
+das Sprichwort, ¨-er 谚语 中性
+wert 有价值的，值得的 —
+voll 满的 —
+wertvoll 有价值的，宝贵的 —
+das Prozent, -e 百分数，百分率 中性
+der Anfänger, - 初学者，新手 阳性
+gemeinsam 共同的，共有的 —
+sparen 节省，节约 —
+nützen 利用 —
+der Wissenschaftler, - 科学家 阳性
+die Wortbedeutung, -en 词义 阴性
+selbst 自己，本人 —
+der Kontext, -e （文章的）上下文 阳性
+im Kontext 在上下文中 —
+die Regel, -n 规则，规定 阴性
+die Grammatikregel, -n 语法规则 阴性
+reden 谈论，说 —
+der Fuß, ¨-e 脚 阳性
+der Mut 勇气，胆量 阳性
+der Meister, - 师傅；冠军 阳性
+außer 除……以外 —
+das Nachdenken 思考，深思 中性
+die Wendung, -en 短语 阴性
+der Kopf, ¨-e 头，头脑 阳性
+der Inhalt, -e 内容 阳性
+die Möglichkeit, -en 可能性，机会 阴性
+einfach 干脆，简直 —
+drauflos/reden 张口就说 —
+vor/bereiten 准备 —
+die Angst 害怕，恐惧 阴性
+verwenden 使用，应用 —
+die Geste, -n 手势 阴性
+das Wort, -e 语，话语 中性
+ander 另外的，其他的 —
+die Hauptsache, -n 主要的事 阴性
+hinten 后面 —
+damit 以此 —
+das Ticket, -s 车票，机票，船票，门票 中性
+mit/nehmen 随身携带 —
+fast 几乎 —
+der Stichpunkt, -e 要点，关键词 阳性
+die Dialogskizze, -n 对话提示图 阴性
+niemand 无人，没有人 —
+das Thema, Themen 题目，主题 中性
+die Situation, -en 情景，场合 阴性
+verbinden 连接 —
+die Vorstellung, -en 介绍；演出，场次 阴性
+der Partner, - 伙伴，搭档 阳性
+die Bestellung, -en 订购 阴性
+das Redemittel, - 语言手段 中性
+die Redemittelkartei, -en 语言手段卡片索引 阴性
+dafür 为此 —
+nicht nur ... sondern 不仅……而且 —
+überlegen 考虑，思考 —
+der Rest, -e 剩余的东西，余数 阳性
+Der Rest ist für Sie. 剩下的留给您了。 —
+die Intelligenz 理解力；智力 阴性
+der Wald, ¨-er 树林 阳性
+die Informatik 信息科学，信息论 阴性
+die Ferien (Pl.) 假期 复数
+fliegen 飞，飞往 —
+letzt 上一次的，最近的 —
+kalt 冷的 —
+die Jahreszeit, -en 季节 阴性
+die Vorlesung, -en 大课 阴性
+die Prüfung, -en 考试 阴性
+liegen 位于，处于 —
+die Post 邮局 阴性
+die Bahn, -en 铁路，火车；铁道部门 阴性
+die Fachhochschule, -n 高等专科学校 阴性
+der Kindergarten, ¨- 幼儿园 阳性
+der Chef, -s 首长，领导，头儿 阳性
+berühmt 著名的，有名的 —
+spazieren gehen 散步 —
+die Oper, -n 歌剧 阴性
+das Café, -s 咖啡馆 中性
+zurück/bringen 送还，送回 —
+für immer 永远 —
+die Hochzeit, -en 婚礼 阴性
+本单元合计 87个词条 —
