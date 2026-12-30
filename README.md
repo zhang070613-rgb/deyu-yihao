@@ -6,9 +6,10 @@
 在线访问：
 
 - **国内直连（推荐，不用梯子）：https://deyu-yihao.netlify.app/**
-- GitHub Pages 备用：https://zhang070613-rgb.github.io/deyu-yihao/
+- GitHub Pages：https://zhang070613-rgb.github.io/deyu-yihao/
 
-> 两份是同一套静态文件。更新时：`python tools/deploy_netlify.py`（推 Netlify）+ `git push origin main`（推 GitHub Pages）。
+> 两边都直接发布整站（同一套静态文件）；学习进度靠站内邮箱登录 + 云同步打通（后端在东京 VPS，CORS 白名单同时放行这两个域名）。
+> 更新时：`git push origin main` → GitHub Pages 由 `.github/workflows/pages.yml`（Actions）自动发布；Netlify 跑 `python tools/deploy_netlify.py`。
 > Netlify site：`deyu-yihao`，site_id `337edbc6-a177-4a58-ad42-6760ea126b3e`，已设 Public、已关 Netlify 角标。
 
 ## 功能
@@ -75,7 +76,7 @@ python tools/build_vocab.py          # 重新生成 js/data/words.js
 HTTPS_PROXY=http://127.0.0.1:10808 python tools/build_audio.py   # 只给新词补 mp3（已存在的自动跳过）
 ```
 
-3. 发布更新：`python tools/deploy_netlify.py`（国内直连 Netlify）；再 `git add -A && git commit -m "..." && git push origin main`（GitHub Pages 备用）。
+3. 发布更新：`python tools/deploy_netlify.py`（Netlify 整站）；再 `git add -A && git commit -m "..." && git push origin main`（GitHub Pages 由 Actions 工作流 `.github/workflows/pages.yml` 自动部署）。
 
 ## 更新语法 / 题库
 
