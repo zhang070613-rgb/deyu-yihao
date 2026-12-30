@@ -14,7 +14,7 @@ def check(cond, msg):
         FAIL.append(msg)
 
 
-async def answer_all_gq(page, max_steps=80):
+async def answer_all_gq(page, max_steps=220):
     for _ in range(max_steps):
         if await page.locator(".result-wrap").count():
             return True

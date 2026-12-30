@@ -2,3 +2,4 @@ dist/
 .netlify/
 __pycache__/
 *.pyc
+tools/.grammar_new_ids.json
