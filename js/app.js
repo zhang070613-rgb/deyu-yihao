@@ -2036,15 +2036,24 @@
       actions = '<div class="quiz-actions"><button class="btn btn-primary btn-lg btn-block" data-action="gq-check" ' + (q.type === "choice" && g.selected == null ? "disabled" : "") + ">检查答案</button></div>";
     } else {
       var c = g.checked;
+      var wrongNote = "";
+      if (!c.ok) {
+        // 正常做题（语法 13 章）：答错就收进错题本；点「重做」再练也不移出
+        if (g.context === "chapter") wrongNote = '<div class="fb-note fb-auto-add">已自动收进「语法 13 章错题本」——可以点「重做」再练一遍，但重做答对也照样留在错题本（到错题本里重练答对才移出）。</div>';
+        else wrongNote = '<div class="fb-note fb-auto-add">这道题还在「语法 13 章错题本」里——答对才移出。</div>';
+      }
       actions = '<div class="feedback ' + (c.ok ? "ok" : "bad") + '">' +
           '<div class="fb-head">' + feedbackIcon(c.ok) + "<b>" + (c.ok ? "答对了！" : "答错了") + "</b></div>" +
           (c.ok ? "" : '<div class="fb-row"><span>你的答案</span><b class="fb-your">' + esc(c.your) + "</b></div>") +
           '<div class="fb-row"><span>正确答案</span><b class="fb-answer">' + esc(c.answer) + "</b></div>" +
           '<div class="fb-note">解析：' + esc(q.exp) + "</div>" +
-          (c.autoAdded ? '<div class="fb-note fb-auto-add">已自动收进「语法 13 章错题本」——重做答对就移出。</div>' : "") +
+          wrongNote +
           (c.removed ? '<div class="fb-note fb-auto-add">已移出「语法 13 章错题本」。</div>' : "") +
         "</div>" +
-        '<div class="quiz-actions"><button class="btn btn-primary btn-lg btn-block" data-action="gq-next">' + (g.idx + 1 >= g.questions.length ? "查看结果" : "下一题") + " " + icon("arrow", 18) + "</button></div>";
+        '<div class="quiz-actions">' +
+          (c.ok ? "" : '<button class="btn btn-secondary btn-lg" data-action="gq-redo">' + icon("refresh", 16) + " 重做</button>") +
+          '<button class="btn btn-primary btn-lg btn-block" data-action="gq-next">' + (g.idx + 1 >= g.questions.length ? "查看结果" : "下一题") + " " + icon("arrow", 18) + "</button>" +
+        "</div>";
     }
     return sessionTop("gq-close", pct, g.idx + 1, g.questions.length, '<span class="quiz-chapter-tag">' + esc(gTitle) + "</span>") +
       '<div class="quiz-wrap"><div class="quiz-card">' +
@@ -2068,17 +2077,23 @@
       your = g.input;
       answer = q.a.join(" / ");
     }
-    var removed = false, autoAdded = false;
+    var removed = false, autoAdded = false, wasRedo = !!g.redo;
     if (ok) {
       g.correct++;
-      // 语法 13 章错题本重练：答对就移出
+      // 语法 13 章错题本重练：答对就移出（正常做题里点「重做」答对不移出，该收就收）
       if (g.context === "wrong" && D.isStarred("grammar", q.id)) { D.removeStar("grammar", q.id); removed = true; }
+      // 同题前面答错过（重做）：错题回顾里标记「重做答对」，但不从错题本移出
+      if (wasRedo) g.wrongList.forEach(function (it) { if (it.q.id === q.id) it.redoOk = true; });
     } else {
       // 答错自动收进语法 13 章错题本（⭐ 加星机制保留，两种方式都进同一个错题本）
       if (!D.isStarred("grammar", q.id)) { D.setStar("grammar", q.id, true); autoAdded = true; }
-      g.wrongList.push({ q: q, your: your, answer: answer });
+      var ex = null;
+      g.wrongList.forEach(function (it) { if (it.q.id === q.id) ex = it; });
+      if (ex) { ex.your = your; ex.answer = answer; ex.redoOk = false; }   // 重做又错：更新答案，不重复记
+      else g.wrongList.push({ q: q, your: your, answer: answer });
     }
-    g.checked = { ok: ok, your: your, answer: answer, autoAdded: autoAdded, removed: removed };
+    g.redo = false;
+    g.checked = { ok: ok, your: your, answer: answer, autoAdded: autoAdded, removed: removed, wasRedo: wasRedo };
     D.recordGrammarQ(q.id, ok);
     D.recordDaily(ok);
     render();
@@ -2104,7 +2119,9 @@
         '<div class="review-q">' + esc(it.q.q) + "</div>" +
         '<div class="fb-row"><span>你的答案</span><b class="fb-your">' + esc(it.your) + "</b></div>" +
         '<div class="fb-row"><span>正确答案</span><b class="fb-answer">' + esc(it.answer) + "</b></div>" +
-        '<div class="fb-note">解析：' + esc(it.q.exp) + "</div></div>";
+        '<div class="fb-note">解析：' + esc(it.q.exp) + "</div>" +
+        (it.redoOk ? '<div class="fb-note fb-auto-add">' + (g.context === "chapter" ? "重做答对 · 题仍留在语法 13 章错题本里（到错题本里重练答对才移出）" : "重做答对 · 已移出语法 13 章错题本") + "</div>" : "") +
+        "</div>";
     }).join("");
     var nextBtn = "";
     if (ch) {
@@ -2117,7 +2134,7 @@
       "<h2>" + (g.context === "chapter" ? "本章练习完成" : (g.single ? "错题重做完成" : "语法错题重练完成")) + "</h2>" +
       '<div class="result-score-line"><b>' + g.correct + "</b><span>/ " + total + " 题正确</span></div>" +
       '<div class="result-meta">正确率 ' + acc + "%" + (ch ? " · 最佳成绩会记录在语法页" : (g.context === "wrong" ? " · 答对已移出语法 13 章错题本" : "")) + "</div>" +
-      (wrongHTML ? '<div class="review-list"><div class="review-title">' + (g.context === "wrong" ? "还错的（" : "错题回顾（") + g.wrongList.length + "）</div>" + wrongHTML + "</div>" : '<p class="result-note">' + (g.context === "chapter" ? "全对！这一章稳了。" : "全对！错的题已移出语法 13 章错题本。") + "</p>") +
+      (wrongHTML ? '<div class="review-list"><div class="review-title">错题回顾（' + g.wrongList.length + "）" + (g.context === "chapter" ? " · 都已在语法 13 章错题本里，到错题本里重练答对才移出" : "") + "</div>" + wrongHTML + "</div>" : '<p class="result-note">' + (g.context === "chapter" ? "全对！这一章稳了。" : "全对！错的题已移出语法 13 章错题本。") + "</p>") +
       '<div class="result-actions">' +
         '<button class="btn btn-primary btn-lg" data-action="gq-again">再练一次</button>' +
         nextBtn +
@@ -2597,6 +2614,13 @@
         if (App.gQuiz && !App.gQuiz.checked) { App.gQuiz.selected = Number(val); render(); }
         return;
       case "gq-check": checkGQuiz(); return;
+      case "gq-redo": {
+        var gr = App.gQuiz;
+        if (!gr || gr.done || !gr.checked || gr.checked.ok) return;
+        gr.selected = null; gr.input = ""; gr.checked = null; gr.redo = true;
+        render();
+        return;
+      }
       case "gq-next": nextGQuiz(); return;
       case "gq-close": App.gQuiz = null; render(); return;
       case "gq-close-to": App.gQuiz = null; location.hash = el.getAttribute("data-to"); return;

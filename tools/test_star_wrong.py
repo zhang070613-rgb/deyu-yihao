@@ -235,7 +235,27 @@ async def main():
         await page.click('[data-action="gq-check"]'); await page.wait_for_timeout(120)
         fb = await page.locator(".feedback").inner_text()
         check("已自动收进「语法 13 章错题本」" in fb, "语法答错当场提示：已自动收进错题本")
-        await page.click('[data-action="gq-next"]'); await page.wait_for_timeout(150)
+        # 答错后：除了「下一题」还有「重做」小按钮
+        check(await page.locator('.quiz-actions [data-action="gq-redo"]').count() == 1, "答错后反馈下方出现「重做」按钮")
+        check(await page.locator('.quiz-actions [data-action="gq-next"]').count() == 1, "「下一题」按钮仍在")
+        await page.screenshot(path=os.path.join(OUT, "62_grammar_wrong_redo_btn.png"), full_page=True)
+        # 点重做 → 同一题清空重答；答对也照样留在错题本里
+        await page.click('[data-action="gq-redo"]'); await page.wait_for_timeout(120)
+        rd = await page.evaluate("({ idx: App.gQuiz.idx, checked: App.gQuiz.checked, redo: App.gQuiz.redo, id: App.gQuiz.questions[App.gQuiz.idx].id })")
+        check(rd["idx"] == 1 and rd["checked"] is None and rd["redo"] is True and rd["id"] == gq1["id"], "点「重做」→ 还是这道题，清空重答")
+        check(await page.locator('.quiz-actions [data-action="gq-redo"]').count() == 0, "重做作答时没有「重做」按钮（没交答案）")
+        if gq1["type"] == "choice":
+            await page.click('[data-action="gq-option"][data-val="%d"]' % gq1["a"])
+        else:
+            await page.fill("#gq-input", gq1["a"][0])
+        await page.click('[data-action="gq-check"]'); await page.wait_for_timeout(120)
+        fb_ok = await page.locator(".feedback").inner_text()
+        check("答对了！" in fb_ok and "已移出「语法 13 章错题本」" not in fb_ok, "重做答对 → 显示答对、不提示移出")
+        check(await page.locator('.quiz-actions [data-action="gq-redo"]').count() == 0, "答对后不出现「重做」按钮")
+        check(gq1["id"] in await page.evaluate("Object.keys(DEYU.state.starGrammar)"), "重做答对后，这题依然留在语法 13 章错题本（该收就收）")
+        await page.click('[data-action="gq-next"]'); await page.wait_for_timeout(200)
+        stxt = await page.locator(".result-wrap").inner_text()
+        check("本章练习完成" in stxt and "错题回顾（2）" in stxt and "重做答对 · 题仍留在语法 13 章错题本里" in stxt, "本章结算页：错题回顾标注重做答对、仍在错题本")
         gs2 = await page.evaluate("Object.keys(DEYU.state.starGrammar).sort()")
         check(gs2 == sorted([gq0["id"], gq1["id"]]), "语法答错自动进错题本（gq0 加星 + gq1 答错自动收）：" + str(gs2))
         check(await page.evaluate("Object.keys(DEYU.state.wrongGrammar || {})") == [], "旧版自动收语法错题已弃用为空")
