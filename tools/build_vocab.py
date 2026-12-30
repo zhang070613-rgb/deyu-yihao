@@ -74,9 +74,10 @@ def split_line(line):
 
 
 def strip_pron(raw):
-    """去掉音标 [..] 和 (或: ...)"""
+    """去掉音标 [..]、义项编号 ①②③ 和 (或: ...)"""
     s = re.sub(r"\[[^\]]*\]", "", raw)
     s = re.sub(r"\(或[:：][^)]*\)", "", s)
+    s = re.sub(r"[①-⑳]+", "", s)  # ①②③…（stecken ① → stecken）
     s = re.sub(r"\s+", " ", s).strip()
     s = s.replace("CD -ROM", "CD-ROM")
     return s

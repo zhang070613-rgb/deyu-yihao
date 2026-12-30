@@ -1,6 +1,6 @@
 # 德语一号 · Deutsch Eins
 
-面向《当代大学德语 1》预备单元（Vorkurs 1–6，246 词）+ 正式单元（Lektion 1–8，854 词，共 1100 词）的个人德语学习站。
+面向《当代大学德语 1》预备单元（Vorkurs 1–6，246 词）+ 正式单元（Lektion 1–8，855 词，共 1101 词）的个人德语学习站。
 纯静态 HTML / CSS / JS，无后端、无构建、可离线使用，设计走极简 Apple / Duolingo 路线。
 
 在线访问：
@@ -52,7 +52,7 @@ deyu-yihao/
 │  ├─ core.js            ← 数据整理、localStorage、判分、SRS、队列生成
 │  ├─ audio.js           ← 播放 mp3 / 语音回退
 │  └─ app.js             ← 路由 + 全部页面
-├─ audio/                ← 1100 个单词 mp3 + 62 个例句 mp3（Edge-TTS）
+├─ audio/                ← 1101 个单词 mp3 + 62 个例句 mp3（Edge-TTS）
 ├─ source/
 │  ├─ vocab/*.txt        ← 词库源文件（预备单元一~六 + 第一单元~第八单元 = Lektion 1–8）
 │  └─ vocab_parsed.json  ← 解析结果（中间产物）

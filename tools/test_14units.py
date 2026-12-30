@@ -35,11 +35,11 @@ async def main():
             emptyAns: DEYU.words.filter(w => !w.answer || !w.zh).length
         })""")
         print("meta:", meta["total"], meta["metaTotal"], "units", len(meta["units"]))
-        check(meta["total"] == 1100 and meta["metaTotal"] == 1100, "总词数 1100")
+        check(meta["total"] == 1101 and meta["metaTotal"] == 1101, "总词数 1101")
         check(len(meta["units"]) == 14, "14 个单元")
         counts = [u["count"] for u in meta["units"]]
-        check(counts == [45, 39, 20, 48, 26, 68, 79, 75, 125, 82, 146, 134, 126, 87], "各单元词数 " + str(counts))
-        check(sum(counts) == 1100, "分单元合计 = 1100")
+        check(counts == [45, 39, 20, 48, 26, 68, 79, 75, 125, 83, 146, 134, 126, 87], "各单元词数 " + str(counts))
+        check(sum(counts) == 1101, "分单元合计 = 1101")
         stages = [u["stage"] for u in meta["units"]]
         check(stages == ["vorkurs"] * 6 + ["lektion"] * 8, "stage 分段 6 预备 + 8 正式")
         check(meta["units"][6]["de"] == "Lektion 1" and meta["units"][13]["de"] == "Lektion 8", "Lektion 编号")
@@ -48,9 +48,9 @@ async def main():
 
         # 2) 首页
         body = await page.locator("body").inner_text()
-        check("预备 6 单元 + 正式 8 单元 · 共 1100 词" in body, "首页 hero 文案")
+        check("预备 6 单元 + 正式 8 单元 · 共 1101 词" in body, "首页 hero 文案")
         check("6 个单元 · 246 词" in body, "预备单元分区 6 个单元 · 246 词")
-        check("8 个单元 · 854 词" in body, "正式单元分区 8 个单元 · 854 词")
+        check("8 个单元 · 855 词" in body, "正式单元分区 8 个单元 · 855 词")
         cards = page.locator(".unit-card")
         check(await cards.count() == 14, "首页 14 张单元卡")
         badges = await page.evaluate("Array.from(document.querySelectorAll('.unit-card .unit-badge')).map(e=>e.textContent)")
@@ -72,13 +72,13 @@ async def main():
         mun = await page.evaluate("Array.from(document.querySelectorAll('.mu-card .mu-num')).map(e=>e.textContent)")
         check(mun[6] == "0 / 79" and mun[13] == "0 / 87", "墨墨单元进度 " + str(mun[6:8]))
         mbody = await page.evaluate("document.body.textContent")
-        check("总进度 X / 1100" in mbody, "墨墨规则说明动态总词数")
+        check("总进度 X / 1101" in mbody, "墨墨规则说明动态总词数")
         await page.screenshot(path=os.path.join(OUT, "memo_14units.png"), full_page=True)
 
         # 4) 听写页
         await page.goto(BASE + "practice", wait_until="networkidle")
         pbody = await page.evaluate("document.body.textContent")
-        check("全部词库 1100 题" in pbody, "听写总览 1100 题")
+        check("全部词库 1101 题" in pbody, "听写总览 1101 题")
         chain = await page.evaluate("Array.from(document.querySelectorAll('.us-chain-item')).map(e=>e.textContent)")
         check(len(chain) == 14 and chain[0] == "预备一 45" and chain[6] == "L1 79" and chain[13] == "L8 87", "听写顺序链 " + str(chain[:2] + chain[-2:]))
         check("按 预备一 → L8 的单元顺序" in pbody, "听写说明动态范围")
