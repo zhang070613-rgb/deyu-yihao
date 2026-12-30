@@ -599,12 +599,16 @@ a { color: var(--blue); }
 .wrong-list { display: flex; flex-direction: column; gap: 8px; }
 .wrong-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
 .wrong-main { flex: 1; min-width: 0; }
+.wrong-main.wrong-redo { display: block; width: 100%; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.wrong-main.wrong-redo:hover .wrong-de { color: var(--green-dark, #3f9702); }
+.wrong-redo-hint { display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--green-dark, #3f9702); }
 .wrong-de { font-weight: 700; font-size: 15.5px; word-break: break-word; }
 .wrong-de.small { font-size: 14px; font-weight: 500; line-height: 1.5; }
 .wrong-zh { font-size: 13px; color: var(--ink-2); margin-top: 2px; }
 .wrong-side { display: flex; align-items: center; gap: 8px; flex: none; }
 .wrong-count { font-size: 12px; font-weight: 600; color: #d70015; background: var(--red-soft); padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
 .wrong-tag { margin-bottom: 6px; }
+.fb-auto-add { color: #8a5a00 !important; font-weight: 600; }
 
 /* ---------- 统计与设置 ---------- */
 .act-chart { display: flex; align-items: flex-end; gap: 6px; height: 160px; padding-top: 8px; }

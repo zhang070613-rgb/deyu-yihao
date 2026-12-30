@@ -115,7 +115,7 @@ async def main():
         await page.goto(BASE + "wrong", wait_until="networkidle")
         await page.wait_for_timeout(300)
         body = await page.locator("main").inner_text()
-        check("墨墨背词错题本" in body and "听写练习错题本" in body and "语法 13 章错题本" in body and "模拟考试错题本" in body, "错题本四个分类标签都在")
+        check("墨墨背词错题本" in body and "听写练习错题本" in body and "语法 13 章错题本" in body and "模拟考试题错题本" in body, "错题本四个分类标签都在")
         tabs = await page.locator(".seg-btn").all_inner_texts()
         print("   tabs:", [t.replace("\n", " ") for t in tabs])
         check("墨墨背词错题本" in await page.locator(".seg-btn.on").inner_text(), "默认打开墨墨背词错题本")
@@ -228,13 +228,16 @@ async def main():
         await page.click('[data-action="gq-next"]'); await page.wait_for_timeout(120)
         gq1 = await page.evaluate("({ id: App.gQuiz.questions[1].id, type: App.gQuiz.questions[1].type, a: App.gQuiz.questions[1].a })")
         if gq1["type"] == "choice":
-            await page.click('[data-action="gq-option"][data-val="0"]')
+            wrong_opt1 = "0" if gq1["a"] != 0 else "1"
+            await page.click('[data-action="gq-option"][data-val="%s"]' % wrong_opt1)
         else:
             await page.fill("#gq-input", "zzzz")
         await page.click('[data-action="gq-check"]'); await page.wait_for_timeout(120)
+        fb = await page.locator(".feedback").inner_text()
+        check("已自动收进「语法 13 章错题本」" in fb, "语法答错当场提示：已自动收进错题本")
         await page.click('[data-action="gq-next"]'); await page.wait_for_timeout(150)
-        gs2 = await page.evaluate("Object.keys(DEYU.state.starGrammar)")
-        check(gs2 == [gq0["id"]], "语法答错不会自动进错题本（只有加星的题）：" + str(gs2))
+        gs2 = await page.evaluate("Object.keys(DEYU.state.starGrammar).sort()")
+        check(gs2 == sorted([gq0["id"], gq1["id"]]), "语法答错自动进错题本（gq0 加星 + gq1 答错自动收）：" + str(gs2))
         check(await page.evaluate("Object.keys(DEYU.state.wrongGrammar || {})") == [], "旧版自动收语法错题已弃用为空")
         await page.goto(BASE + "wrong", wait_until="networkidle")
         await page.wait_for_timeout(250)
@@ -242,12 +245,31 @@ async def main():
         await page.wait_for_timeout(200)
         body = await page.locator("main").inner_text()
         qtext0 = await page.evaluate("DEYU.gQById[%r].q" % gq0["id"])
-        check("重练语法错题（1）" in body and qtext0 in body, "语法 13 章错题本列出加星的题")
+        check("一键重考全部（2 题）" in body and qtext0 in body, "语法 13 章错题本列出 2 道错题 + 一键重考全部")
+        check("重做这题" in body, "每道错题行可点：重做这题")
         await page.screenshot(path=os.path.join(OUT, "57_wrong_grammar_tab.png"), full_page=True)
+        # 单题重做：点 gq1 这一行 → 只出这一题，答对移出
+        await page.click('.wrong-list [data-action="redo-wrong-grammar"][data-id="%s"]' % gq1["id"])
+        await page.wait_for_timeout(300)
+        gqone = await page.evaluate("({ ctx: App.gQuiz.context, single: App.gQuiz.single, ids: App.gQuiz.questions.map(q=>q.id) })")
+        check(gqone["ctx"] == "wrong" and gqone["single"] is True and gqone["ids"] == [gq1["id"]], "点某一行 = 单独重做这一题")
+        if gq1["type"] == "choice":
+            await page.click('[data-action="gq-option"][data-val="%d"]' % gq1["a"])
+        else:
+            await page.fill("#gq-input", gq1["a"][0])
+        await page.click('[data-action="gq-check"]'); await page.wait_for_timeout(120)
+        fb1 = await page.locator(".feedback").inner_text()
+        check("已移出「语法 13 章错题本」" in fb1, "单题重做答对 → 提示已移出错题本")
+        await page.click('[data-action="gq-next"]'); await page.wait_for_timeout(200)
+        sumtxt = await page.locator(".result-wrap").inner_text()
+        check("错题重做完成" in sumtxt and "全对！错的题已移出语法 13 章错题本。" in sumtxt, "单题重做结算页文案")
+        check(await page.evaluate("Object.keys(DEYU.state.starGrammar)") == [gq0["id"]], "单题重做答对 → 只移出这一题")
+        await page.click('[data-action="gq-close"]'); await page.wait_for_timeout(200)
+        # 一键重考全部：把剩下的错题整套喂给你 → 答对移出
         await page.click('.wrong-toolbar [data-action="start-wrong-grammar"]')
         await page.wait_for_timeout(300)
-        gqretry = await page.evaluate("({ ctx: App.gQuiz.context, ids: App.gQuiz.questions.map(q=>q.id) })")
-        check(gqretry["ctx"] == "wrong" and gqretry["ids"] == [gq0["id"]], "重练语法错题 → 只出加星的题")
+        gqretry = await page.evaluate("({ ctx: App.gQuiz.context, single: App.gQuiz.single, ids: App.gQuiz.questions.map(q=>q.id) })")
+        check(gqretry["ctx"] == "wrong" and gqretry["single"] is False and gqretry["ids"] == [gq0["id"]], "一键重考全部 → 把错题本里的题整套依次重做")
         if gq0["type"] == "choice":
             await page.click('[data-action="gq-option"][data-val="%d"]' % gq0["a"])
         else:
@@ -259,7 +281,7 @@ async def main():
         check("语法错题重练完成" in sumtxt, "语法错题重练结算页")
         await page.click('[data-action="gq-close"]'); await page.wait_for_timeout(200)
 
-        print("== 7. 模拟考试结果页错题加星 → 模拟考试错题本（词汇+语法） ==")
+        print("== 7. 模拟考试：答错自动进模拟考试错题本 + 单题重做 / 一键重考全部 ==")
         await page.evaluate("""() => {
           const S = DEYU.state;
           S.settings.examType = 'vocab'; S.settings.scope = 'u1'; S.settings.examCount = 3;
@@ -282,17 +304,19 @@ async def main():
             await page.wait_for_timeout(180)
         check(await page.locator(".result-wrap .review-row").count() == 3, "交卷：3 道错题回顾")
         check(await page.locator(".review-row .star-btn.review-star").count() == 3, "每道错题旁边都有星星按钮")
-        check(await page.evaluate("Object.keys(DEYU.state.starExam)") == [], "交卷不自动进错题本")
-        await page.evaluate("window.__buzz = 0")
-        await page.click(".review-row .star-btn.review-star")
-        await page.wait_for_timeout(200)
-        exs = await page.evaluate("({ n: Object.keys(DEYU.state.starExam).length, buzz: window.__buzz || 0, entries: DEYU.examStarEntries() })")
-        check(exs["n"] == 1 and exs["buzz"] == 1 and exs["entries"][0]["wordId"] == eqs[0]["wordId"], "点星 → 进模拟考试错题本 + 播「叮铃」：" + str(exs))
+        exs = await page.evaluate("({ n: Object.keys(DEYU.state.starExam).length, entries: DEYU.examStarEntries() })")
+        check(exs["n"] == 3, "交卷答错自动进模拟考试错题本（3 道）：" + str(exs["n"]))
+        check(sorted(e["wordId"] for e in exs["entries"]) == sorted(e["wordId"] for e in eqs), "自动收录的正是这 3 道错题")
+        rtxt0 = await page.locator(".result-wrap").inner_text()
+        check("已自动收进模拟考试错题本（点 ⭐ 可移出）" in rtxt0, "结果页文案：已自动收进模拟考试错题本")
+        # 星星状态：已自动收 → 点亮；点一次移出，再点加回
+        check("on" in (await page.locator(".review-row .star-btn.review-star").first.get_attribute("class")), "错题星星已自动点亮")
         await page.screenshot(path=os.path.join(OUT, "58_exam_result_star.png"), full_page=True)
         await page.click(".review-row .star-btn.review-star"); await page.wait_for_timeout(150)
-        check(await page.evaluate("Object.keys(DEYU.state.starExam)") == [], "再点一次取消星标")
+        check(await page.evaluate("Object.keys(DEYU.state.starExam).length") == 2, "点星 → 移出这道题")
         await page.click(".review-row .star-btn.review-star"); await page.wait_for_timeout(150)
-        # 再加一道语法错题进模拟考试错题本（混合重练）
+        check(await page.evaluate("Object.keys(DEYU.state.starExam).length") == 3, "再点一次星 → 收回来")
+        # 再加一道语法错题进模拟考试错题本（混合重考）
         gqid = await page.evaluate("DEYU.gQuestions[0].id")
         await page.evaluate("(qid) => DEYU.setExamStar('g:' + qid, { kind: 'grammar', qid: qid })", gqid)
         await page.goto(BASE + "wrong", wait_until="networkidle")
@@ -300,14 +324,31 @@ async def main():
         await page.click('[data-action="wrong-tab"][data-val="exam"]'); await page.wait_for_timeout(200)
         body = await page.locator("main").inner_text()
         w0de = await page.evaluate("(id) => DEYU.byId[id].de", eqs[0]["wordId"])
-        check("重练模拟考试错题（2）" in body and w0de in body, "模拟考试错题本列出加星的词汇 + 语法错题")
+        check("一键重考全部（4 题）" in body and w0de in body, "模拟考试错题本列出 4 道错题（词汇 + 语法）+ 一键重考全部")
+        check("重做这题" in body, "每道错题行可点：重做这题")
         await page.screenshot(path=os.path.join(OUT, "59_wrong_exam_tab.png"), full_page=True)
+        # 单题重做：点第一行（vocab eqs[0]）→ 考试界面只出这一题
+        await page.click('.wrong-list [data-action="redo-wrong-exam"][data-id="v:%s"]' % eqs[0]["wordId"])
+        await page.wait_for_timeout(300)
+        one = await page.evaluate("({ retryStar: App.exam.retryStar, single: App.exam.single, qs: App.exam.qs.map(q => ({ kind: q.kind, wordId: q.wordId, mode: q.mode })) })")
+        check(one["retryStar"] is True and one["single"] is True and len(one["qs"]) == 1 and one["qs"][0]["wordId"] == eqs[0]["wordId"], "点某一行 = 单独重做这一道题")
+        q0 = await page.evaluate("(() => { const q = App.exam.qs[0]; const w = DEYU.byId[q.wordId]; return { mode: q.mode, ans: w.answer, zh: w.zh }; })()")
+        await page.fill("#exam-input", q0["zh"] if q0["mode"] == "listen-zh" else q0["ans"])
+        await page.wait_for_timeout(60)
+        await page.click('[data-action="exam-submit"]'); await page.wait_for_timeout(250)
+        rtxt1 = await page.locator(".result-wrap").inner_text()
+        check("错题重做结束" in rtxt1 and "全对！这道题已移出模拟考试错题本。" in rtxt1, "单题重做结算页文案")
+        check(await page.evaluate("Object.keys(DEYU.state.starExam).length") == 3, "单题重做答对 → 只移出这一题（剩 3）")
+        check(await page.evaluate("DEYU.state.exams.length") == 1, "重做不写入考试记录")
+        await page.click('[data-action="back-to-wrong"]'); await page.wait_for_timeout(250)
+        body = await page.locator("main").inner_text()
+        check("一键重考全部（3 题）" in body, "回到错题本：剩 3 题")
+        # 一键重考全部：把剩下的错题整套喂给你依次重考，答对移出
         await page.click('.wrong-toolbar [data-action="start-exam-star"]')
         await page.wait_for_timeout(300)
-        retry = await page.evaluate("({ retryStar: App.exam.retryStar, qs: App.exam.qs.map(q => ({ kind: q.kind, wordId: q.wordId, qid: q.qid, mode: q.mode })) })")
-        check(retry["retryStar"] is True and len(retry["qs"]) == 2 and sorted(q["kind"] for q in retry["qs"]) == ["grammar", "vocab"], "重练模拟考试错题 → 考试界面混合重练 2 题")
-        # 逐题答对
-        for i in range(2):
+        retry = await page.evaluate("({ retryStar: App.exam.retryStar, single: App.exam.single, qs: App.exam.qs.map(q => ({ kind: q.kind, wordId: q.wordId, qid: q.qid, mode: q.mode })) })")
+        check(retry["retryStar"] is True and retry["single"] is False and len(retry["qs"]) == 3 and sorted(q["kind"] for q in retry["qs"]) == ["grammar", "vocab", "vocab"], "一键重考全部 → 考试界面混合重考 3 题")
+        for i in range(3):
             q = await page.evaluate("(() => { const q = App.exam.qs[App.exam.idx]; if (q.kind === 'vocab') { const w = DEYU.byId[q.wordId]; return { kind: 'vocab', mode: q.mode, ans: w.answer, zh: w.zh }; } const gq = DEYU.gQById[q.qid]; return { kind: 'grammar', type: gq.type, a: gq.a }; })()")
             if q["kind"] == "vocab":
                 await page.fill("#exam-input", q["zh"] if q["mode"] == "listen-zh" else q["ans"])
@@ -316,7 +357,7 @@ async def main():
             else:
                 await page.fill("#exam-input", q["a"][0])
             await page.wait_for_timeout(60)
-            if i < 1:
+            if i < 2:
                 await page.click('[data-action="exam-next"]')
             else:
                 await page.click('[data-action="exam-submit"]')

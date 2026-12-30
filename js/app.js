@@ -1727,16 +1727,24 @@
     App.sheetOpen = false;
     goRoute("#/exam");
   }
-  // 模拟考试错题本重练：把加星的错题（词汇 + 语法混合）用考试界面再考一遍，答对就移出错题本
-  function startExamStarRetry() {
+  // 模拟考试错题本重考：把错题（词汇 + 语法混合）用考试界面再考一遍，答对就移出错题本
+  // keys：只重考其中几题（错题本单题重做传 1 个 key）；不传 = 一键重考整个错题本
+  function startExamStarRetry(keys) {
+    var wanted = null;
+    if (keys && keys.length) { wanted = {}; keys.forEach(function (k) { wanted[k] = true; }); }
+    var entries = D.examStarEntries();
     var qs = [];
-    D.examStarEntries().forEach(function (e) {
-      if (e.kind === "vocab" && D.byId[e.wordId]) qs.push({ kind: "vocab", wordId: e.wordId, mode: e.mode || "listen-de" });
-      else if (e.kind === "grammar" && D.gQById[e.qid]) qs.push({ kind: "grammar", qid: e.qid });
-    });
-    if (!qs.length) { toast("模拟考试错题本是空的：模拟考试结果页错题旁点 ⭐ 加星就会收进来"); render(); return; }
-    App.lastExam = { retryStar: true };
-    App.exam = { qs: qs, idx: 0, answers: new Array(qs.length).fill(null), startTime: Date.now(), timerId: null, submitted: false, result: null, scope: "all", type: "mixed", retryStar: true };
+    function pick(list) {
+      list.forEach(function (e) {
+        if (e.kind === "vocab" && D.byId[e.wordId]) qs.push({ kind: "vocab", wordId: e.wordId, mode: e.mode || "listen-de" });
+        else if (e.kind === "grammar" && D.gQById[e.qid]) qs.push({ kind: "grammar", qid: e.qid });
+      });
+    }
+    if (wanted) pick(entries.filter(function (e) { return wanted[e.key]; }));
+    if (!qs.length) { qs = []; pick(entries); wanted = null; }   // 单题已移出 → 退回到整个错题本
+    if (!qs.length) { toast("模拟考试错题本是空的：考试答错会自动收进来，也可以点 ⭐ 加星"); render(); return; }
+    App.lastExam = { retryStar: true, keys: wanted ? Object.keys(wanted) : null };
+    App.exam = { qs: qs, idx: 0, answers: new Array(qs.length).fill(null), startTime: Date.now(), timerId: null, submitted: false, result: null, scope: "all", type: "mixed", retryStar: true, single: !!(wanted && keys && keys.length) };
     App.sheetOpen = false;
     goRoute("#/exam");
   }
@@ -1794,7 +1802,7 @@
       "</div>" +
       '<div class="exam-layout">' +
         '<div class="exam-main">' +
-          '<div class="exam-progress-line"><span>' + examTypeLabel(ex.type) + " · 第 " + (ex.idx + 1) + " / " + total + " 题</span><span>已答 " + answered + " 题</span></div>" +
+          '<div class="exam-progress-line"><span>' + (ex.retryStar ? (ex.single ? "错题重做" : "错题重练") : examTypeLabel(ex.type)) + " · 第 " + (ex.idx + 1) + " / " + total + " 题</span><span>已答 " + answered + " 题</span></div>" +
           '<div class="card exam-card">' + examQuestionHTML() + "</div>" +
           '<div class="exam-nav">' +
             '<button class="btn btn-secondary" data-action="exam-prev" ' + (ex.idx === 0 ? "disabled" : "") + ">" + icon("chevronL", 16) + " 上一题</button>" +
@@ -1814,7 +1822,7 @@
   function finishExam() {
     var ex = App.exam; if (!ex || ex.result) return;
     clearExamTimer();
-    var correct = 0, wrongs = [], vTotal = 0, vCorrect = 0, gTotal = 0, gCorrect = 0;
+    var correct = 0, wrongs = [], vTotal = 0, vCorrect = 0, gTotal = 0, gCorrect = 0, autoAdded = 0;
     ex.qs.forEach(function (q, i) {
       var ans = ex.answers[i];
       if (q.kind === "vocab") {
@@ -1827,7 +1835,11 @@
           // 模拟考试错题本重练：答对就移出
           if (ex.retryStar) D.removeExamStar(D.examWrongKey({ kind: "vocab", wordId: w.id }));
         } else {
-          // 不再自动收进错题本：只有考试结果页错题旁点 ⭐ 加星的题才进
+          // 答错自动收进模拟考试错题本（⭐ 加星机制保留，两种方式都进同一个错题本）
+          if (!ex.retryStar) {
+            var vkey = D.examWrongKey({ kind: "vocab", wordId: w.id });
+            if (!D.isExamStarred(vkey)) { D.setExamStar(vkey, { kind: "vocab", wordId: w.id, mode: q.mode }); autoAdded++; }
+          }
           wrongs.push({ kind: "vocab", wordId: w.id, mode: q.mode, label: modeLabel(q.mode) + " · " + w.de, q: q.mode === "listen-zh" ? "听音写中文（" + w.speak + "）" : (q.mode === "zh-de" ? w.zh : "听音写词"), your: ans || "（未答）", answer: q.mode === "listen-zh" ? w.zh : w.de, extra: w.zh + (w.pluralFull ? " · 复数 " + w.pluralFull : ""), exp: res.note || "" });
         }
         D.recordDaily(ok);
@@ -1848,6 +1860,11 @@
           gCorrect++; correct++;
           if (ex.retryStar) D.removeExamStar(D.examWrongKey({ kind: "grammar", qid: gq.id }));
         } else {
+          // 答错自动收进模拟考试错题本（⚠️ 按题号 qid 收；同一道语法题在语法 13 章错题本里另有一份）
+          if (!ex.retryStar) {
+            var gkey = D.examWrongKey({ kind: "grammar", qid: gq.id });
+            if (!D.isExamStarred(gkey)) { D.setExamStar(gkey, { kind: "grammar", qid: gq.id }); autoAdded++; }
+          }
           wrongs.push({ kind: "grammar", qid: gq.id, label: "语法 · " + gq.chapterNo + " " + gq.chapterTitle, q: gq.q, your: your, answer: answerText, exp: gq.exp });
         }
         D.recordDaily(ok2);
@@ -1855,12 +1872,13 @@
     });
     var total = ex.qs.length;
     var score = Math.round(correct / total * 100);
-    ex.result = { correct: correct, total: total, score: score, wrongs: wrongs, vTotal: vTotal, vCorrect: vCorrect, gTotal: gTotal, gCorrect: gCorrect, time: (Date.now() - ex.startTime) / 1000 };
+    ex.result = { correct: correct, total: total, score: score, wrongs: wrongs, vTotal: vTotal, vCorrect: vCorrect, gTotal: gTotal, gCorrect: gCorrect, autoAdded: autoAdded, time: (Date.now() - ex.startTime) / 1000 };
     if (!ex.retryStar) {
       S.exams.unshift({ date: Date.now(), score: score, correct: correct, total: total, scope: ex.scope, type: ex.type || "mixed" });
       S.exams = S.exams.slice(0, 12);
     }
     D.save();
+    if (autoAdded > 0) toast("答错的 " + autoAdded + " 题已自动收进模拟考试错题本");
     render();
   }
   function renderExamResult() {
@@ -1884,16 +1902,16 @@
         '<button class="btn btn-secondary btn-lg" data-action="exit-home">回首页</button>';
     return '<div class="result-wrap wide">' +
       '<div class="result-badge ' + (r.score >= 60 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
-      "<h2>" + (ex.retryStar ? "错题重练结束" : "考试结束") + "</h2>" +
+      "<h2>" + (ex.retryStar ? (ex.single ? "错题重做结束" : "错题重练结束") : "考试结束") + "</h2>" +
       '<div class="result-score"><b>' + r.score + "</b><span>分</span></div>" +
-      '<div class="result-meta">' + (ex.retryStar ? "模拟考试错题重练" : examTypeLabel(ex.type)) + " · 答对 " + r.correct + " / " + r.total + " · 用时 " + D.fmtTime(r.time) + (ex.retryStar ? " · 答对即移出模拟考试错题本" : " · " + (r.score >= 60 ? "及格" : "未及格")) + "</div>" +
+      '<div class="result-meta">' + (ex.retryStar ? (ex.single ? "模拟考试错题重做" : "模拟考试错题重练") : examTypeLabel(ex.type)) + " · 答对 " + r.correct + " / " + r.total + " · 用时 " + D.fmtTime(r.time) + (ex.retryStar ? " · 答对即移出模拟考试错题本" : " · " + (r.score >= 60 ? "及格" : "未及格")) + "</div>" +
       (function () {
         var bd = "";
         if (r.vTotal > 0) bd += '<div class="bd-item"><span>词汇听写</span><b>' + r.vCorrect + " / " + r.vTotal + "</b>" + bar(pctOf(r.vCorrect, r.vTotal), "bar-thin") + "</div>";
         if (r.gTotal > 0) bd += '<div class="bd-item"><span>语法题</span><b>' + r.gCorrect + " / " + r.gTotal + "</b>" + bar(pctOf(r.gCorrect, r.gTotal), "bar-thin") + "</div>";
         return bd ? '<div class="breakdown ' + (r.vTotal > 0 && r.gTotal > 0 ? "" : "single") + '">' + bd + "</div>" : "";
       })() +
-      (r.wrongs.length ? '<div class="review-list"><div class="review-title">' + (ex.retryStar ? "还错的（" : "错题回顾（") + r.wrongs.length + "）· 点题旁 ⭐ 加星收进模拟考试错题本</div>" + wrongHTML + "</div>" : '<p class="result-note">' + (ex.retryStar ? "全对！模拟考试错题本已清空。" : "满分！这一套卷子没有错题。") + "</p>") +
+      (r.wrongs.length ? '<div class="review-list"><div class="review-title">' + (ex.retryStar ? "还错的（" : "错题回顾（") + r.wrongs.length + "）" + (ex.retryStar ? " · 答对的已移出，还错的留在模拟考试错题本" : " · 已自动收进模拟考试错题本（点 ⭐ 可移出）") + "</div>" + wrongHTML + "</div>" : '<p class="result-note">' + (ex.retryStar ? (ex.single ? "全对！这道题已移出模拟考试错题本。" : "全对！模拟考试错题本已清空。") : "满分！这一套卷子没有错题。") + "</p>") +
       '<div class="result-actions">' + actionsHTML + "</div></div>";
   }
 
@@ -1959,7 +1977,7 @@
       "</div>" +
       '<article class="g-article">' + renderSections(ch) + "</article>" +
       '<div class="g-practice-cta">' +
-        "<div><b>专项练习 · 题库共 " + ch.questions.length + " 题（AI 按知识点出题）</b><span>" + (done ? "上次最佳 " + g.best + " / " + g.bestTotal + " · 已练 " + g.done + " 次" : "选择题 + 填空题，做完立刻出解析") + "</span>" +
+        "<div><b>专项练习 · 题库共 " + ch.questions.length + " 题（AI 按知识点出题）</b><span>" + (done ? "上次最佳 " + g.best + " / " + g.bestTotal + " · 已练 " + g.done + " 次" : "选择题 + 填空题，做完立刻出解析") + " · 答错自动收进语法 13 章错题本</span>" +
           '<div class="g-prog-line">已练过 <b>' + gp.done + "</b> / " + gp.total + " 题 · 今日已练 <b>" + gp.todayDone + "</b> 题" + (gp.todayDone >= gp.total ? " · 今天全部练完了，明天再来" : "") + "</div>" +
           bar(pctOf(gp.done, gp.total), "bar-thin") +
         "</div>" +
@@ -1989,10 +2007,11 @@
       }
     } else {
       var ids = Object.keys(S.starGrammar || {});
-      qs = D.shuffle(ids.map(function (id) { return D.gQById[id]; }).filter(Boolean));
-      if (!qs.length) { toast("语法 13 章错题本是空的：在语法练习题旁点 ⭐ 加星就会收进来"); render(); return; }
+      // 错题本单题重做：直接用传进来的这一题；否则把错题本里的题一键喂给你
+      qs = (questions && questions.length) ? questions.slice() : D.shuffle(ids.map(function (id) { return D.gQById[id]; }).filter(Boolean));
+      if (!qs.length) { toast("语法 13 章错题本是空的：答错会自动收进来，也可以点 ⭐ 加星"); render(); return; }
     }
-    App.gQuiz = { context: context, chapterId: chapterId, title: title || "", questions: qs, idx: 0, selected: null, input: "", checked: null, correct: 0, wrongList: [], done: false, startTime: Date.now() };
+    App.gQuiz = { context: context, chapterId: chapterId, title: title || "", questions: qs, idx: 0, selected: null, input: "", checked: null, correct: 0, wrongList: [], done: false, single: context !== "chapter" && !!(questions && questions.length) && qs.length === 1, startTime: Date.now() };
     goRoute(context === "chapter" ? "#/grammar/" + chapterId : "#/wrong");
   }
   function renderGQuiz() {
@@ -2001,7 +2020,7 @@
     var q = g.questions[g.idx];
     if (!q) { g.done = true; return renderGQuizSummary(); }
     var ch = D.gById[q.chapterId];
-    var gTitle = g.context === "chapter" ? ch.no + " " + ch.title : "语法错题重练";
+    var gTitle = g.context === "chapter" ? ch.no + " " + ch.title : (g.single ? "语法错题重做" : "语法错题重练");
     var pct = pctOf(g.idx, g.questions.length);
     var inputHTML;
     if (q.type === "choice") {
@@ -2022,6 +2041,8 @@
           (c.ok ? "" : '<div class="fb-row"><span>你的答案</span><b class="fb-your">' + esc(c.your) + "</b></div>") +
           '<div class="fb-row"><span>正确答案</span><b class="fb-answer">' + esc(c.answer) + "</b></div>" +
           '<div class="fb-note">解析：' + esc(q.exp) + "</div>" +
+          (c.autoAdded ? '<div class="fb-note fb-auto-add">已自动收进「语法 13 章错题本」——重做答对就移出。</div>' : "") +
+          (c.removed ? '<div class="fb-note fb-auto-add">已移出「语法 13 章错题本」。</div>' : "") +
         "</div>" +
         '<div class="quiz-actions"><button class="btn btn-primary btn-lg btn-block" data-action="gq-next">' + (g.idx + 1 >= g.questions.length ? "查看结果" : "下一题") + " " + icon("arrow", 18) + "</button></div>";
     }
@@ -2047,16 +2068,18 @@
       your = g.input;
       answer = q.a.join(" / ");
     }
-    g.checked = { ok: ok, your: your, answer: answer };
-    D.recordGrammarQ(q.id, ok);
+    var removed = false, autoAdded = false;
     if (ok) {
       g.correct++;
       // 语法 13 章错题本重练：答对就移出
-      if (g.context === "wrong") D.removeStar("grammar", q.id);
+      if (g.context === "wrong" && D.isStarred("grammar", q.id)) { D.removeStar("grammar", q.id); removed = true; }
     } else {
-      // 不再自动收题：只有题目旁点 ⭐ 加星的题才进语法 13 章错题本
+      // 答错自动收进语法 13 章错题本（⭐ 加星机制保留，两种方式都进同一个错题本）
+      if (!D.isStarred("grammar", q.id)) { D.setStar("grammar", q.id, true); autoAdded = true; }
       g.wrongList.push({ q: q, your: your, answer: answer });
     }
+    g.checked = { ok: ok, your: your, answer: answer, autoAdded: autoAdded, removed: removed };
+    D.recordGrammarQ(q.id, ok);
     D.recordDaily(ok);
     render();
   }
@@ -2091,10 +2114,10 @@
     }
     return '<div class="result-wrap">' +
       '<div class="result-badge ' + (acc >= 80 ? "good" : "") + '">' + icon("spark", 30) + "</div>" +
-      "<h2>" + (g.context === "chapter" ? "本章练习完成" : "语法错题重练完成") + "</h2>" +
+      "<h2>" + (g.context === "chapter" ? "本章练习完成" : (g.single ? "错题重做完成" : "语法错题重练完成")) + "</h2>" +
       '<div class="result-score-line"><b>' + g.correct + "</b><span>/ " + total + " 题正确</span></div>" +
-      '<div class="result-meta">正确率 ' + acc + "%" + (ch ? " · 最佳成绩会记录在语法页" : "") + "</div>" +
-      (wrongHTML ? '<div class="review-list"><div class="review-title">还错的（' + g.wrongList.length + "）</div>" + wrongHTML + "</div>" : '<p class="result-note">全对！这一章稳了。</p>') +
+      '<div class="result-meta">正确率 ' + acc + "%" + (ch ? " · 最佳成绩会记录在语法页" : (g.context === "wrong" ? " · 答对已移出语法 13 章错题本" : "")) + "</div>" +
+      (wrongHTML ? '<div class="review-list"><div class="review-title">' + (g.context === "wrong" ? "还错的（" : "错题回顾（") + g.wrongList.length + "）</div>" + wrongHTML + "</div>" : '<p class="result-note">' + (g.context === "chapter" ? "全对！这一章稳了。" : "全对！错的题已移出语法 13 章错题本。") + "</p>") +
       '<div class="result-actions">' +
         '<button class="btn btn-primary btn-lg" data-action="gq-again">再练一次</button>' +
         nextBtn +
@@ -2137,42 +2160,54 @@
   function grammarWrongHTML() {
     var map = S.starGrammar || {};
     var ids = Object.keys(map);
-    if (!ids.length) return emptyState("语法 13 章错题本是空的", "在语法 13 章的专业练习题旁点 ⭐ 加星，题目就会收进这里；不加星不收入。");
+    if (!ids.length) return emptyState("语法 13 章错题本是空的", "语法 13 章练习答错会自动收进来，也可以点 ⭐ 加星；重做答对就移出。");
     ids.sort(function (a, b) { return (map[b] || 0) - (map[a] || 0); });
-    return '<div class="wrong-toolbar"><button class="btn btn-primary" data-action="start-wrong-grammar">重练语法错题（' + ids.length + "）</button>" +
+    return '<div class="wrong-toolbar"><button class="btn btn-primary" data-action="start-wrong-grammar">' + icon("shuffle", 16) + " 一键重考全部（" + ids.length + " 题）</button>" +
       '<button class="btn btn-ghost danger" data-action="clear-star" data-kind="grammar">清空</button></div>' +
-      '<p class="hint-line" style="text-align:left;margin:0 0 12px">从语法 13 章专项练习题旁点 ⭐ 加星的题。重练答对就移出。</p>' +
+      '<p class="hint-line" style="text-align:left;margin:0 0 12px">语法 13 章练习答错自动收进来（点 ⭐ 加星也会收）。点某一题 = 单独重做这题；点「一键重考全部」= 把这里的题整套喂给你依次重做。答对就移出。</p>' +
       '<div class="wrong-list">' + ids.map(function (qid) {
         var q = D.gQById[qid];
         if (!q) return "";
         var ch = D.gById[q.chapterId];
         return '<div class="wrong-row">' +
-          '<div class="wrong-main"><div class="wrong-tag"><span class="chip chip-purple">' + ch.no + " " + esc(ch.title) + '</span></div><div class="wrong-de small">' + esc(q.q) + "</div></div>" +
-          '<div class="wrong-side"><span class="wrong-count star">' + icon("star", 12) + " 加星 " + starDateText(map[qid]) + "</span>" +
+          '<button type="button" class="wrong-main wrong-redo" data-action="redo-wrong-grammar" data-id="' + qid + '">' +
+            '<div class="wrong-tag"><span class="chip chip-purple">' + ch.no + " " + esc(ch.title) + '</span></div>' +
+            '<div class="wrong-de small">' + esc(q.q) + "</div>" +
+            '<div class="wrong-redo-hint">重做这题 ' + icon("chevron", 13) + "</div>" +
+          "</button>" +
+          '<div class="wrong-side"><span class="wrong-count star">' + icon("star", 12) + " 收录 " + starDateText(map[qid]) + "</span>" +
           '<button class="icon-btn sm" data-action="remove-star" data-kind="grammar" data-id="' + qid + '" aria-label="移出">' + icon("trash", 16) + "</button></div></div>";
       }).join("") + "</div>";
   }
   function examWrongHTML() {
     var entries = D.examStarEntries();
-    if (!entries.length) return emptyState("模拟考试错题本是空的", "模拟考试交卷后，在错题旁边点 ⭐ 加星，题目就会收进这里；不加星不收入。");
-    return '<div class="wrong-toolbar"><button class="btn btn-primary" data-action="start-exam-star">重练模拟考试错题（' + entries.length + "）</button>" +
+    if (!entries.length) return emptyState("模拟考试错题本是空的", "模拟考试交卷后答错的题会自动收进来，也可以点 ⭐ 加星；重做答对就移出。");
+    return '<div class="wrong-toolbar"><button class="btn btn-primary" data-action="start-exam-star">' + icon("shuffle", 16) + " 一键重考全部（" + entries.length + " 题）</button>" +
       '<button class="btn btn-ghost danger" data-action="clear-star" data-kind="exam">清空</button></div>' +
-      '<p class="hint-line" style="text-align:left;margin:0 0 12px">模拟考试结果页里错题旁点 ⭐ 加星的题（词汇 + 语法）。重练答对就移出。</p>' +
+      '<p class="hint-line" style="text-align:left;margin:0 0 12px">模拟考试交卷后，答错的题（词汇 + 语法）自动收进来（点 ⭐ 加星也会收）。点某一题 = 单独重做这题；点「一键重考全部」= 把这里的题整套喂给你依次重考。答对就移出。</p>' +
       '<div class="wrong-list">' + entries.map(function (e) {
         if (e.kind === "vocab") {
           var w = D.byId[e.wordId];
           if (!w) return "";
           return '<div class="wrong-row">' +
-            '<div class="wrong-main"><div class="wrong-tag"><span class="chip chip-green">词汇 · ' + esc(modeLabel(e.mode)) + '</span></div><div class="wrong-de">' + esc(w.de) + '</div><div class="wrong-zh">' + esc(w.zh) + "</div></div>" +
-            '<div class="wrong-side"><span class="wrong-count star">' + icon("star", 12) + " 加星 " + starDateText(e.ts) + "</span>" +
+            '<button type="button" class="wrong-main wrong-redo" data-action="redo-wrong-exam" data-id="' + esc(e.key) + '">' +
+              '<div class="wrong-tag"><span class="chip chip-green">词汇 · ' + esc(modeLabel(e.mode)) + '</span></div>' +
+              '<div class="wrong-de">' + esc(w.de) + '</div><div class="wrong-zh">' + esc(w.zh) + "</div>" +
+              '<div class="wrong-redo-hint">重做这题 ' + icon("chevron", 13) + "</div>" +
+            "</button>" +
+            '<div class="wrong-side"><span class="wrong-count star">' + icon("star", 12) + " 收录 " + starDateText(e.ts) + "</span>" +
             '<button class="icon-btn sm" data-action="remove-star" data-kind="exam" data-id="' + esc(e.key) + '" aria-label="移出">' + icon("trash", 16) + "</button></div></div>";
         }
         var q = D.gQById[e.qid];
         if (!q) return "";
         var ch = D.gById[q.chapterId];
         return '<div class="wrong-row">' +
-          '<div class="wrong-main"><div class="wrong-tag"><span class="chip chip-purple">' + ch.no + " " + esc(ch.title) + '</span></div><div class="wrong-de small">' + esc(q.q) + "</div></div>" +
-          '<div class="wrong-side"><span class="wrong-count star">' + icon("star", 12) + " 加星 " + starDateText(e.ts) + "</span>" +
+          '<button type="button" class="wrong-main wrong-redo" data-action="redo-wrong-exam" data-id="' + esc(e.key) + '">' +
+            '<div class="wrong-tag"><span class="chip chip-purple">' + ch.no + " " + esc(ch.title) + '</span></div>' +
+            '<div class="wrong-de small">' + esc(q.q) + "</div>" +
+            '<div class="wrong-redo-hint">重做这题 ' + icon("chevron", 13) + "</div>" +
+          "</button>" +
+          '<div class="wrong-side"><span class="wrong-count star">' + icon("star", 12) + " 收录 " + starDateText(e.ts) + "</span>" +
           '<button class="icon-btn sm" data-action="remove-star" data-kind="exam" data-id="' + esc(e.key) + '" aria-label="移出">' + icon("trash", 16) + "</button></div></div>";
       }).join("") + "</div>";
   }
@@ -2187,12 +2222,12 @@
     if (tab === "grammar") content = grammarWrongHTML();
     else if (tab === "exam") content = examWrongHTML();
     else content = starWrongHTML(tab === "practice" ? "practice" : "memo");
-    return pageHead("MISTAKES", "错题本", "只有点了 ⭐ 加星的词 / 题才会进错题本（不加星不收入）；墨墨背词、听写练习、语法 13 章、模拟考试分开收。") +
+    return pageHead("MISTAKES", "错题本", "语法 13 章、模拟考试答错自动进错题本（也能点 ⭐ 加星）；墨墨背词、听写练习只在点 ⭐ 时收入。四类分开收。") +
       '<div class="seg">' +
         '<button class="seg-btn ' + (tab === "memo" ? "on" : "") + '" data-action="wrong-tab" data-val="memo">墨墨背词错题本 <i>' + memoIds.length + "</i></button>" +
         '<button class="seg-btn ' + (tab === "practice" ? "on" : "") + '" data-action="wrong-tab" data-val="practice">听写练习错题本 <i>' + pracIds.length + "</i></button>" +
         '<button class="seg-btn ' + (tab === "grammar" ? "on" : "") + '" data-action="wrong-tab" data-val="grammar">语法 13 章错题本 <i>' + gramIds.length + "</i></button>" +
-        '<button class="seg-btn ' + (tab === "exam" ? "on" : "") + '" data-action="wrong-tab" data-val="exam">模拟考试错题本 <i>' + examN + "</i></button>" +
+        '<button class="seg-btn ' + (tab === "exam" ? "on" : "") + '" data-action="wrong-tab" data-val="exam">模拟考试题错题本 <i>' + examN + "</i></button>" +
       "</div>" + content;
   }
   function emptyState(title, sub) {
@@ -2538,7 +2573,7 @@
       case "start-exam": startExam(S.settings.scope || "all", S.settings.examCount || 20, S.settings.examType || "mixed"); return;
       case "close-exam": clearExamTimer(); App.exam = null; render(); return;
       case "exam-again":
-        if (App.lastExam && App.lastExam.retryStar) { clearExamTimer(); startExamStarRetry(); }
+        if (App.lastExam && App.lastExam.retryStar) { clearExamTimer(); startExamStarRetry(App.lastExam.keys); }
         else if (App.lastExam) { clearExamTimer(); startExam(App.lastExam.scope, App.lastExam.count, App.lastExam.type); }
         return;
       case "exam-option":
@@ -2567,13 +2602,24 @@
       case "gq-close-to": App.gQuiz = null; location.hash = el.getAttribute("data-to"); return;
       case "gq-again": {
         if (!App.gQuiz) return;
-        var ctx = App.gQuiz.context, cid = App.gQuiz.chapterId;
+        var ctx = App.gQuiz.context, cid = App.gQuiz.chapterId, same = App.gQuiz.single ? App.gQuiz.questions.slice() : null;
         App.gQuiz = null;
-        startGQuiz(ctx, cid);
+        startGQuiz(ctx, cid, same);
         return;
       }
 
       case "start-wrong-grammar": startGQuiz("wrong", null); return;
+      case "redo-wrong-grammar": {
+        var rq = D.gQById[id];
+        if (!rq) { toast("没找到这道题"); return; }
+        startGQuiz("wrong", null, [rq], "语法错题重做");
+        return;
+      }
+      case "redo-wrong-exam": {
+        clearExamTimer();
+        startExamStarRetry([id]);
+        return;
+      }
       case "start-star-memo": startStarMemo(); return;
       case "start-exam-star": startExamStarRetry(); return;
       case "wrong-tab": App.wrongTab = val; render(); return;
